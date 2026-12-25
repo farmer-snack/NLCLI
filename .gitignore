@@ -371,3 +371,9 @@ cipx/
 
 **/.idea/avalonia.xml
 **/.idea/copilot.*
+
+patches/
+patches.zip
+out/
+out.zip
+dist/

@@ -84,6 +84,12 @@ public class RectanglesNotificationPanel : Panel
     private CancellationTokenSource? _overlayCancellation;
     private CancellationTokenSource? _widthCancellation;
     private double _targetWidth;
+    // 提醒宽度锁定：同一条提醒播放期间宽度不再随内容/轮播容器变化而抖动。
+    // 宽度只增不减：内容变长时跟上（避免被裁切/压扁），内容变短时保持不变（避免来回跳）。
+    private double _lockedWidth;
+    // 文本排版的小数宽度会在亚像素范围内来回跳，没有容差时宽度动画会每帧重启，
+    // 表现出来就是气泡一直在轻微抽动，所以比较时统一留半个像素的余量。
+    private const double WidthLockTolerance = 0.5;
     private bool _isOverlayPresentation;
     private readonly TranslateTransform _inertiaTransform = new();
     private readonly MatrixTransform _revealTransform = new();
@@ -143,6 +149,23 @@ public class RectanglesNotificationPanel : Panel
     }
 
     private bool IsCentered => WindowDockingLocation is 1 or 4;
+
+    /// <summary>
+    /// 清除「播放期间只增不减」的宽度锁。面板实例会在多条提醒之间复用，
+    /// 换内容时必须在测量前重置，否则上一条宽提醒的宽度会一直沿用到下一条短提醒。
+    /// </summary>
+    internal void ResetWidthLock()
+    {
+        _lockedWidth = 0;
+        // 只清 _lockedWidth 是不够的：NotificationWidth 和 _targetWidth 还停在上一条的宽度上，
+        // 下一条提醒测量时差值必然超过容差，于是会走一次 333ms 的宽度动画 ——
+        // 短提醒弹出的头 1/3 秒仍维持上一条宽提醒的宽度，右侧文字被 ClipToBounds 裁掉，
+        // 然后才逐帧缩回来，看起来就是「闪一下宽」。这里把目标宽度一并归零并中断动画，
+        // 下一次测量就会以「不做动画」的方式直接吸附到新内容自己的宽度。
+        _targetWidth = 0;
+        CancelAnimation(ref _widthCancellation);
+        SetValue(NotificationWidthProperty, 0.0);
+    }
 
     private bool CanAnimate => this.IsAttachedToVisualTree() && IThemeService.AnimationLevel != 0 &&
                                !MainWindowStylesAssist.GetMainWindowInEditMode(this);
@@ -220,8 +243,33 @@ public class RectanglesNotificationPanel : Panel
         var maximumWidth = Math.Max(0, WindowWidth * 0.8 / scale);
         var maximumBodyWidth = Math.Max(0, maximumWidth - (IsCentered ? 0 : RectanglesNotificationBubble.TipLength));
         var contentWidth = bubble.MeasureContentWidth(_isOverlayPresentation);
-        var targetWidth = Math.Min(maximumBodyWidth, Math.Max(325, contentWidth));
-        if (Math.Abs(_targetWidth - targetWidth) > 0.01)
+        var measuredWidth = Math.Min(maximumBodyWidth, Math.Max(325, contentWidth));
+
+        // 同一条提醒的宽度在播放期间固定下来：只在内容确实变宽时跟上一次，
+        // 之后即使主界面的轮播容器、列表切换等内容变化，也不会再缩小或来回抖动。
+        // 这条规则对所有提醒提供方（含第三方插件）统一生效，不依赖各自的布局写法。
+        if (!IsOpened)
+        {
+            _lockedWidth = 0;
+        }
+        else
+        {
+            // 取整到整像素，避免小数宽度在测量之间反复变化把宽度动画一直重启。
+            var candidate = Math.Ceiling(measuredWidth);
+            if (_lockedWidth <= 0)
+            {
+                _lockedWidth = candidate;
+            }
+            else if (candidate > _lockedWidth + WidthLockTolerance)
+            {
+                _lockedWidth = candidate;
+            }
+        }
+
+        var targetWidth = IsOpened && _lockedWidth > 0
+            ? Math.Min(maximumBodyWidth, _lockedWidth)
+            : measuredWidth;
+        if (Math.Abs(_targetWidth - targetWidth) > WidthLockTolerance)
         {
             _targetWidth = targetWidth;
             AnimateProgress(NotificationWidthProperty, targetWidth, EntranceDuration, SwitchEasing,
@@ -315,86 +363,150 @@ public class RectanglesNotificationPanel : Panel
     private async Task AnimateRevealProgress()
     {
         var target = IsOpened ? 1 : 0;
-        var renderSizeReservation = CanAnimate && IsCentered && Math.Abs(RevealProgress - target) >= 0.01 &&
-                                    TopLevel.GetTopLevel(this) is MainWindow
-                                    {
-                                        ViewModel.IsEditMode: false,
-                                        ViewModel.IsWindowMode: false,
-                                        ViewModel.IsClosing: false
-                                    } window
-            ? ReserveWindowRenderSize(window)
-            : null;
-        var hostReservation = renderSizeReservation == null && CanAnimate && IsCentered &&
-                              Math.Abs(RevealProgress - target) >= 0.01
-            ? this.GetVisualAncestors().OfType<INotificationRenderSizeHost>().FirstOrDefault()
-                ?.ReserveRenderHeight(IsOpened
-                    ? (RectanglesNotificationBubble.BodyHeight + RectanglesNotificationBubble.TipLength) *
-                      (1 - Math.Clamp(RevealProgress, 0, 1)) * MainWindowScale
-                    : 0)
-            : null;
-        var suppressed = CanAnimate && WindowDockingLocation == 1 && Math.Abs(RevealProgress - target) >= 0.01
-            ? SuppressFollowingRowAnimations()
-            : [];
+        Action? renderSizeReservation = null;
+        IDisposable? hostReservation = null;
+        List<ImplicitAnimationCollection> suppressed = [];
+        // 所有资源申请都必须放在 try 里面：这几步会动窗口尺寸、动画优先级和组合动画集合，
+        // 主题切换/窗口关闭期间任何一步抛异常，原本写在 try 外的申请就成了永久租约
+        // （窗口尺寸锁死、后续行的位移动画永久失效）。
         try
         {
+            if (CanAnimate && IsCentered && Math.Abs(RevealProgress - target) >= 0.01 &&
+                TopLevel.GetTopLevel(this) is MainWindow
+                {
+                    ViewModel.IsEditMode: false,
+                    ViewModel.IsWindowMode: false,
+                    ViewModel.IsClosing: false
+                } window)
+            {
+                renderSizeReservation = ReserveWindowRenderSize(window);
+            }
+            if (renderSizeReservation == null && CanAnimate && IsCentered &&
+                Math.Abs(RevealProgress - target) >= 0.01)
+            {
+                hostReservation = this.GetVisualAncestors().OfType<INotificationRenderSizeHost>().FirstOrDefault()
+                    ?.ReserveRenderHeight(IsOpened
+                        ? (RectanglesNotificationBubble.BodyHeight + RectanglesNotificationBubble.TipLength) *
+                          (1 - Math.Clamp(RevealProgress, 0, 1)) * MainWindowScale
+                        : 0);
+            }
+            if (CanAnimate && WindowDockingLocation == 1 && Math.Abs(RevealProgress - target) >= 0.01)
+            {
+                suppressed = SuppressFollowingRowAnimations();
+            }
+
             await AnimateProgress(RevealProgressProperty, target,
                 IsOpened ? EntranceDuration : ExitDuration, IsOpened ? EntranceEasing : ExitEasing,
                 ref _revealCancellation);
         }
-        finally
+        catch
         {
-            if (suppressed.Count > 0 || renderSizeReservation != null || hostReservation != null)
+            // 动画没跑完就出错：同步归还已经申请的资源再抛出，不能等 Background 的 Post。
+            ReleaseRevealReservations(suppressed, renderSizeReservation, hostReservation, false);
+            throw;
+        }
+
+        ReleaseRevealReservations(suppressed, renderSizeReservation, hostReservation, true);
+    }
+
+    /// <summary>
+    /// 归还在 <see cref="AnimateRevealProgress"/> 里申请的窗口尺寸与动画抑制租约。
+    /// </summary>
+    private static void ReleaseRevealReservations(List<ImplicitAnimationCollection> suppressed,
+        Action? renderSizeReservation, IDisposable? hostReservation, bool post)
+    {
+        if (suppressed.Count == 0 && renderSizeReservation == null && hostReservation == null)
+        {
+            return;
+        }
+
+        void Release()
+        {
+            foreach (var animations in suppressed)
             {
-                // Restore after the final layout update; overlapping reminders keep their own suspension.
-                Dispatcher.UIThread.Post(() =>
+                if (OffsetAnimationSuppressions.TryGetValue(animations, out var suppression) &&
+                    --suppression.Count == 0)
                 {
-                    foreach (var animations in suppressed)
-                    {
-                        if (OffsetAnimationSuppressions.TryGetValue(animations, out var suppression) &&
-                            --suppression.Count == 0)
-                        {
-                            OffsetAnimationSuppressions.Remove(animations);
-                            suppression.Restore();
-                        }
-                    }
-                    renderSizeReservation?.Invoke();
-                    hostReservation?.Dispose();
-                }, DispatcherPriority.Background);
+                    OffsetAnimationSuppressions.Remove(animations);
+                    suppression.Restore();
+                }
             }
+            renderSizeReservation?.Invoke();
+            hostReservation?.Dispose();
+        }
+
+        if (post)
+        {
+            // 正常结束：等最后一次布局更新做完再恢复，避免恢复瞬间的尺寸抖动。
+            Dispatcher.UIThread.Post(Release, DispatcherPriority.Background);
+        }
+        else
+        {
+            Release();
         }
     }
 
     private Action ReserveWindowRenderSize(Window window)
     {
         var reservation = WindowRenderSizeReservations.GetValue(window, _ => new WindowRenderSizeReservation());
-        reservation.RenderSizeReservationLease ??= window.SetValue(
-            MainWindowStylesAssist.IsWindowRenderSizeReservedProperty, true, BindingPriority.Animation);
-        reservation.SizeToContentLease ??= window.SetValue(Window.SizeToContentProperty, SizeToContent.Manual,
-            BindingPriority.Animation);
-        reservation.Panels[this] = reservation.Panels.GetValueOrDefault(this) + 1;
-        var baseHeight = window.GetBaseValue(HeightProperty);
-        var contentHeight = baseHeight.HasValue ? baseHeight.Value : double.NaN;
-        if (!double.IsFinite(contentHeight) || contentHeight <= 0)
+        var leaseAdded = false;
+        try
         {
-            contentHeight = window.Content is Control content ? content.DesiredSize.Height : window.Bounds.Height;
-        }
-        var pendingHeight = reservation.Panels.Keys.Where(panel => panel.IsOpened && panel.IsCentered)
-            .Sum(panel => (RectanglesNotificationBubble.BodyHeight + RectanglesNotificationBubble.TipLength) *
-                          (1 - Math.Clamp(panel.RevealProgress, 0, 1)) * panel.MainWindowScale);
-        var height = Math.Min(window.MaxHeight, Math.Max(window.MinHeight, contentHeight + pendingHeight));
-        if (height > reservation.Height)
-        {
-            reservation.Height = height;
-            reservation.HeightLease?.Dispose();
-            // Keep the native surface stable while layout still follows the animated bubble height.
-            reservation.HeightLease = window.SetValue(HeightProperty, height, BindingPriority.Animation);
-        }
-        UpdateReservedWindowLayout(window);
-        return () =>
-        {
-            if (--reservation.Panels[this] == 0)
+            reservation.RenderSizeReservationLease ??= window.SetValue(
+                MainWindowStylesAssist.IsWindowRenderSizeReservedProperty, true, BindingPriority.Animation);
+            reservation.SizeToContentLease ??= window.SetValue(Window.SizeToContentProperty, SizeToContent.Manual,
+                BindingPriority.Animation);
+            reservation.Panels[this] = reservation.Panels.GetValueOrDefault(this) + 1;
+            leaseAdded = true;
+            var baseHeight = window.GetBaseValue(HeightProperty);
+            var contentHeight = baseHeight.HasValue ? baseHeight.Value : double.NaN;
+            if (!double.IsFinite(contentHeight) || contentHeight <= 0)
             {
-                reservation.Panels.Remove(this);
+                contentHeight = window.Content is Control content ? content.DesiredSize.Height : window.Bounds.Height;
+            }
+            var pendingHeight = reservation.Panels.Keys.Where(panel => panel.IsOpened && panel.IsCentered)
+                .Sum(panel => (RectanglesNotificationBubble.BodyHeight + RectanglesNotificationBubble.TipLength) *
+                              (1 - Math.Clamp(panel.RevealProgress, 0, 1)) * panel.MainWindowScale);
+            var height = Math.Min(window.MaxHeight, Math.Max(window.MinHeight, contentHeight + pendingHeight));
+            if (height > reservation.Height)
+            {
+                reservation.Height = height;
+                reservation.HeightLease?.Dispose();
+                // Keep the native surface stable while layout still follows the animated bubble height.
+                reservation.HeightLease = window.SetValue(HeightProperty, height, BindingPriority.Animation);
+            }
+            UpdateReservedWindowLayout(window);
+            return () =>
+            {
+                if (--reservation.Panels[this] == 0)
+                {
+                    reservation.Panels.Remove(this);
+                }
+                if (reservation.Panels.Count == 0)
+                {
+                    WindowRenderSizeReservations.Remove(window);
+                    reservation.HeightLease?.Dispose();
+                    reservation.SizeToContentLease?.Dispose();
+                    reservation.RenderSizeReservationLease?.Dispose();
+                    UpdateReservedWindowLayout(window);
+                }
+            };
+        }
+        catch
+        {
+            // 申请过程中失败（主题切换/窗口关闭时 UpdateReservedWindowLayout 可能抛）：
+            // 此时返回的释放闭包还不存在，已经写进窗口的尺寸租约必须就地归还，
+            // 否则窗口会一直保持 SizeToContent=Manual + 预留高度，尺寸彻底锁死。
+            if (leaseAdded && reservation.Panels.TryGetValue(this, out var count))
+            {
+                if (count <= 1)
+                {
+                    reservation.Panels.Remove(this);
+                }
+                else
+                {
+                    reservation.Panels[this] = count - 1;
+                }
             }
             if (reservation.Panels.Count == 0)
             {
@@ -402,9 +514,9 @@ public class RectanglesNotificationPanel : Panel
                 reservation.HeightLease?.Dispose();
                 reservation.SizeToContentLease?.Dispose();
                 reservation.RenderSizeReservationLease?.Dispose();
-                UpdateReservedWindowLayout(window);
             }
-        };
+            throw;
+        }
     }
 
     private static void UpdateReservedWindowLayout(Window window)

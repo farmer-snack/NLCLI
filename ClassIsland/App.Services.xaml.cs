@@ -41,6 +41,7 @@ using ClassIsland.Services.Management;
 using ClassIsland.Services.Metadata;
 using ClassIsland.Services.NotificationProviders;
 using ClassIsland.Services.SpeechService;
+using ClassIsland.Services.Weather;
 using ClassIsland.ViewModels;
 using ClassIsland.ViewModels.EditMode;
 using ClassIsland.ViewModels.SettingsPages;
@@ -65,13 +66,20 @@ public partial class App
         ConfigurePlatformServices?.Invoke(services);
         services.AddSingleton<SettingsService>();
         services.AddSingleton<UpdateService>();
-        services.AddSingleton<ITaskBarIconService, TaskBarIconService>();
+        services.AddSingleton<TaskBarIconService>();
+        services.AddSingleton<ITaskBarIconService>(provider => provider.GetRequiredService<TaskBarIconService>());
+        services.AddSingleton<HeartGestureService>();
+        services.AddHostedService(provider => provider.GetRequiredService<HeartGestureService>());
+        services.AddSingleton<DevelopmentUpdateService>();
+        services.AddSingleton<NativeDependencyService>();
         services.AddSingleton<INotificationHostService, NotificationHostService>();
         services.AddSingleton<INotificationWorkerService, NotificationWorkerService>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<IThemeService>(provider => provider.GetRequiredService<ThemeService>());
         services.AddSingleton<MiniInfoProviderHostService>();
         services.AddSingleton<IWeatherService, WeatherService>();
+        services.AddSingleton<OpenMeteoCacheService>();
+        services.AddSingleton<OpenMeteoQuotaService>();
         services.AddSingleton<FileFolderService>();
         services.AddSingleton<IAttachedSettingsHostService, AttachedSettingsHostService>();
         services.AddSingleton<IProfileService, ProfileService>();
@@ -125,19 +133,22 @@ public partial class App
         services.AddTransient<InterfaceSettingsViewModel>();
         services.AddTransient<ClockSettingsViewModel>();
         services.AddTransient<AdvancedSettingsViewModel>();
-        services.AddTransient<AboutSettingsViewModel>();
         services.AddTransient<AppearanceSettingsViewModel>();
         services.AddTransient<ComponentsSettingsViewModel>();
         services.AddTransient<NotificationSettingsViewModel>();
         services.AddTransient<WindowSettingsViewModel>();
         services.AddTransient<WeatherSettingsViewModel>();
+        services.AddTransient<WeatherDetailSettingsViewModel>();
         services.AddTransient<AutomationSettingsViewModel>();
         services.AddTransient<PluginsSettingsPageViewModel>();
         services.AddTransient<StorageSettingsViewModel>();
         services.AddTransient<ErrorSettingsViewModel>();
         services.AddTransient<ThemesSettingsViewModel>();
-        services.AddTransient<UpdateSettingsPageViewModel>();
         services.AddTransient<DebugPageViewModel>();
+        // 变量调试页的更新/打包状态、取消令牌和日志必须跨设置窗口关闭/重开存活：
+        // 若用 Transient，关闭窗口会丢弃 ViewModel，后台服务仍把进度推给旧实例，
+        // 新实例按钮禁用且取消无效。这里改为单例，配合页面的订阅/退订复用同一份状态。
+        services.AddSingleton<ConfigDebugSettingsViewModel>();
         services.AddTransient<RefreshingSettingsViewModel>();
         // Views
         services.AddSingleton<ITopmostEffectPlayer, PhonyTopmostEffectPlayer>();
@@ -191,17 +202,17 @@ public partial class App
         services.AddSettingsPage<NotificationSettingsPage>();
         services.AddSettingsPage<WindowSettingsPage>();
         services.AddSettingsPage<WeatherSettingsPage>();
+        services.AddSettingsPage<WeatherDetailSettingsPage>();
         services.AddSettingsPage<AutomationSettingsPage>();
-        if (UpdateService.AllowedPackageTypes.Contains(PackagingType))
-        {
-            services.AddSettingsPage<UpdateSettingsPage>();
-        }
         services.AddSettingsPage<PluginsSettingsPage>();
         services.AddSettingsPage<ThemesSettingsPage>();
-        services.AddSettingsPage<TestSettingsPage>();
+        // 上游的「测试页面」构造函数里无条件 throw new Exception()，注册进导航后只要点进去
+        // 就必然跳「出错啦」错误页。这里不再注册，避免「显示其他调试页面」开关打开后出现
+        // 一个点了必报错的入口。（类本身保留，[SettingsPageInfo] 只有注册后才会进导航。）
+        // services.AddSettingsPage<TestSettingsPage>();
         services.AddSettingsPage<DebugPage>();
+        services.AddSettingsPage<ConfigDebugSettingsPage>();
         // services.AddSettingsPage<DebugBrushesSettingsPage>();
-        services.AddSettingsPage<AboutSettingsPage>();
         services.AddSettingsPage<ManagementSettingsPage>();
         services.AddSettingsPage<ManagementCredentialsSettingsPage>();
         services.AddSettingsPage<ManagementPolicySettingsPage>();
@@ -327,6 +338,7 @@ public partial class App
         services.AddProfileTransferProvider<ClassWidgets2ImportProvider>("classisland.profileTransfer.import.classWidgets2", "从 Class Widgets 2 导入", ProfileTransferProviderType.Import);
         services.AddProfileTransferProvider("classisland.profileTransfer.export.cses", "导出到 CSES", ProfileTransferProviderType.Export, CsesExportHelper.CsesExportHandler, "\ue6cb");
         // Themes
+        // 液态玻璃只是主题页面里的一个可选项，默认仍是 Fluent（见 XamlThemeService.DefaultThemeId）。
         services.AddXamlTheme(new Uri("avares://ClassIsland/XamlThemes/ClassicTheme/Styles.axaml"), new ThemeManifest()
         {
             Id = "classisland.classic",
@@ -356,6 +368,16 @@ public partial class App
             Url = "https://github.com/ClassIsland/ClassIsland",
             VerticalSafeAreaPx = 10
         });
+        services.AddXamlTheme(new Uri("avares://ClassIsland/XamlThemes/LiquidGlassTheme/Styles.axaml"), new ThemeManifest()
+        {
+            Id = "classisland.liquidglass",
+            Name = "液态玻璃",
+            Description = "受 Apple Liquid Glass 启发的玻璃质感外观，带有折射高光、亮边描边与柔和内阴影。",
+            Banner = "avares://ClassIsland/Assets/XamlThemePreviews/classisland.liquidglass.png",
+            Author = "ClassIsland（移植自 lladlam 的 Liquid Flavored Glass）",
+            Url = "https://github.com/lladlam/ClassIsland-Theme-LFG",
+            VerticalSafeAreaPx = 20
+        });
         // 教程
         if (System.OperatingSystem.IsWindows() || System.OperatingSystem.IsMacOS() || System.OperatingSystem.IsLinux())
         {
@@ -368,9 +390,10 @@ public partial class App
         services.AddNotificationEffect("classisland.confetti", "下彩带", ConfettiEffect.Create);
         services.AddNotificationEffect("classisland.starFountain", "星星喷泉", StarFountainEffect.Create);
         // Plugins
-        if (!ApplicationCommand.Safe && string.IsNullOrWhiteSpace(ApplicationCommand.ImportV1) && string.IsNullOrWhiteSpace(ApplicationCommand.ImportV2))
+        // 安全模式下仍然扫描插件清单，否则插件页面会是空的，用户无法禁用或卸载出问题的插件。
+        if (string.IsNullOrWhiteSpace(ApplicationCommand.ImportV1) && string.IsNullOrWhiteSpace(ApplicationCommand.ImportV2))
         {
-            PluginService.InitializePlugins(context, services);
+            PluginService.InitializePlugins(context, services, loadPluginAssemblies: !ApplicationCommand.Safe);
         }
     }
 }

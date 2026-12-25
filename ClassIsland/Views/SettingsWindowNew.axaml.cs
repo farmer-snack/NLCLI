@@ -126,9 +126,12 @@ public partial class SettingsWindowNew : ViewBase, IFANavigationPageFactory
         
         // TitleBar.TitleBarHitTestType = FATitleBarHitTestType.Complex;
 
+        // 关于页已经整页移除。以前在「禁止编辑设置」的集控策略下这里会默认跳到 "about"，
+        // 现在那个页面不存在了，继续指向它会让设置窗口打开后内容区一片空白。
+        // 保留默认启动页（常规），窗口会以只读状态显示。
         if (ManagementService.Policy.DisableSettingsEditing)
         {
-            LaunchSettingsPage = "about";
+            LaunchSettingsPage = StartupSettingsPage;
         }
 
         BuildNavigationMenuItems();
@@ -195,7 +198,10 @@ public partial class SettingsWindowNew : ViewBase, IFANavigationPageFactory
     {
         var pages = SettingsWindowRegistryService.Registered
             .Where(page => !page.HideDefault && CanNavigate(page))
-            .Where(page => page.Category != SettingsPageCategory.Debug || SettingsService.Settings.IsDebugOptionsEnabled)
+            // 「变量调试」页不受「启用调试菜单」开关影响，默认就显示；集控策略禁用调试菜单时仍然隐藏（由 CanNavigate 处理）。
+            .Where(page => page.Category != SettingsPageCategory.Debug
+                           || SettingsService.Settings.IsDebugOptionsEnabled
+                           || page.Id == SettingPages.ConfigDebugSettingsPage.PageId)
             .OrderBy(page => page.Category)
             .ToList();
         var pagesByGroup = pages.ToLookup(page => page.GroupId);
@@ -574,7 +580,12 @@ public partial class SettingsWindowNew : ViewBase, IFANavigationPageFactory
             return page;
         }
         var pageNew = IAppHost.Host?.Services.GetKeyedService<SettingsPageBase>(id);
-        if (id != SettingsNavigationPage.PageId && SettingsService.Settings.SettingsPagesCachePolicy >= 1)
+        // 「变量调试」页有 226 个变量，每个都是一套复杂编辑器控件，重建一次会在 UI 线程
+        // 实例化几千个可视化对象，表现为「点进页面卡一下」。它的内容固定不变，且 ViewModel
+        // 已支持缓存后重新订阅（EnsureSubscribed），因此无论全局缓存策略如何都常驻缓存。
+        var alwaysCache = id == SettingPages.ConfigDebugSettingsPage.PageId;
+        if (id != SettingsNavigationPage.PageId &&
+            (alwaysCache || SettingsService.Settings.SettingsPagesCachePolicy >= 1))
         {
             _cachedPages[id ?? ""] = pageNew;
         }
@@ -1101,16 +1112,35 @@ public partial class SettingsWindowNew : ViewBase, IFANavigationPageFactory
             return;
         }
 
+        // 关闭窗口时保存配置绝不能让异常冒泡到全局未处理异常处理器：
+        // 默认教学安全模式下，任何未处理异常都会触发 Stop() 退出整个主程序，
+        // 表现就是「关掉设置页把主程序也关了」。配置被占用/磁盘写入失败/etc 都只应记日志。
         try
         {
-            SettingsService.SaveSettings("关闭应用设置窗口");
-            ComponentsService.SaveConfig();
-            App.GetService<IAutomationService>().SaveConfig("关闭应用设置窗口");
+            TrySaveOnClose("应用设置", () => SettingsService.SaveSettings("关闭应用设置窗口"));
+            TrySaveOnClose("组件配置", () => ComponentsService.SaveConfig());
+            TrySaveOnClose("自动化配置", () => App.GetService<IAutomationService>().SaveConfig("关闭应用设置窗口"));
         }
         finally
         {
             ReleaseResources();
             GC.Collect();
+        }
+    }
+
+    /// <summary>
+    /// 关闭窗口时逐项保存配置。单项保存失败只记录日志，不影响其它项和窗口释放，
+    /// 更不会把异常抛到全局处理器而触发退出整个应用。
+    /// </summary>
+    private void TrySaveOnClose(string name, Action save)
+    {
+        try
+        {
+            save();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "关闭设置窗口时保存{Name}失败（已忽略，不影响主程序）。", name);
         }
     }
 

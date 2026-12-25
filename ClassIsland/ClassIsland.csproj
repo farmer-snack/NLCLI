@@ -51,6 +51,9 @@
     </PropertyGroup>
     <ItemGroup>
     </ItemGroup>
+    <!-- 截图、摄像头、人脸识别类插件会引用 OpenCvSharp / DlibDotNet，但主程序自身用不到。
+         这两个包合计会让安装包大 130 MB 以上，因此不随包分发，
+         改由 PluginDependencyService 在插件首次用到时从 NuGet 下载并缓存。 -->
     <ItemGroup Condition="'$(Configuration)'=='Debug'">
         <PackageReference Include="JetBrains.Profiler.Api" Version="1.4.11" />
     </ItemGroup>
@@ -90,6 +93,8 @@
         <PackageReference Include="ColorHelper" Version="1.8.1" />
         <PackageReference Include="AsyncImageLoader.Avalonia" Version="3.8.0" />
         <PackageReference Include="Mono.Posix.NETStandard" Version="1.0.0" />
+        <!-- 兼容层：读写插件程序集元数据，用于把旧版 Avalonia 的类型引用重定向到宿主版本 -->
+        <PackageReference Include="Mono.Cecil" Version="0.11.6" />
 	</ItemGroup>
     <ItemGroup>
         <Folder Include="Assets\Localization\SettingsPage\Component\" />
@@ -171,10 +176,6 @@
 	<ItemGroup>
 	  <Compile Remove="Assets\Localization\SettingsPage\General\Localization.SettingsPage.General.Designer.cs" />
 	  <Compile Remove="Assets\Localization\TrayMenu\Localization.TrayMenu.Designer.cs" />
-	  <Compile Update="Views\SettingPages\UpdateSettingsPage.axaml.cs">
-	    <DependentUpon>UpdateSettingsPage.axaml</DependentUpon>
-	    <SubType>Code</SubType>
-	  </Compile>
 	  <Compile Update="App.Services.xaml.cs">
 	    <DependentUpon>App.axaml</DependentUpon>
 	  </Compile>

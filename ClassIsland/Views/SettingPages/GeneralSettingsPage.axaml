@@ -29,12 +29,6 @@
     </controls:SettingsPageBase.Resources>
     <ScrollViewer>
         <StackPanel Classes="settings-container animated-intro">
-            <controls3:FAInfoBar IsOpen="{Binding ViewModel.SettingsService.Settings.ShowSellingAnnouncement, Mode=TwoWay}"
-                               IsVisible="{Binding ViewModel.SettingsService.Settings.ShowSellingAnnouncement}"
-                               Severity="Warning"
-                               Message="ClassIsland 是开源免费的软件，官方没有提供任何形式的付费支持服务，源代码仓库地址在 https://github.com/ClassIsland/ClassIsland/。如果您通过有偿协助等付费方式取得本应用，在遇到问题时请在与卖家约定的服务框架下，优先向卖家求助。如果卖家没有提供您预期的服务，请退款或通过其它形式积极维护您的合法权益。"
-                               />
-
             <!-- Announcements -->
             <ItemsControl ItemsSource="{Binding ViewModel.AnnouncementService.Announcements, Mode=OneWay}"
                           Margin="0 0 0 8">
@@ -116,6 +110,32 @@
                 </controls3:FASettingsExpanderItem>
             </controls3:FASettingsExpander>
             
+            <!-- 显示托盘图标 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE7B3;}"
+                                        Header="显示托盘图标">
+                <controls3:FASettingsExpander.Description>
+                    <OnPlatform Default="关闭后托盘图标会从任务栏通知区域隐藏。隐藏时在屏幕上画一个大大的手势（爱心 / W / S，可在右侧选择），即可重新显示托盘图标。">
+                        <On Options="Linux" Content="关闭后托盘图标会从任务栏通知区域隐藏。"/>
+                        <On Options="macOS" Content="关闭后托盘图标会从菜单栏隐藏。"/>
+                    </OnPlatform>
+                </controls3:FASettingsExpander.Description>
+                <controls3:FASettingsExpander.Footer>
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <!-- 唤出手势下拉直接放在「显示托盘图标」这一行，跟开关并排，一眼可见。
+                             仅 Windows 生效（依赖全局鼠标钩子），其它平台隐藏。 -->
+                        <ComboBox SelectedIndex="{Binding ViewModel.SettingsService.Settings.TrayIconWakeGesture}"
+                                  VerticalAlignment="Center" Width="100"
+                                  IsVisible="{OnPlatform Default=True, Linux=False, macOS=False}">
+                            <ComboBoxItem Content="爱心" />
+                            <ComboBoxItem Content="大写 W" />
+                            <ComboBoxItem Content="大写 S" />
+                        </ComboBox>
+                        <ToggleSwitch IsChecked="{Binding ViewModel.SettingsService.Settings.IsTaskBarIconVisible}"
+                                      VerticalAlignment="Center"/>
+                    </StackPanel>
+                </controls3:FASettingsExpander.Footer>
+            </controls3:FASettingsExpander>
+
             <!-- 点击托盘图标行为 -->
             <!-- 平台行为差异：在macOS平台上此选项不显示（无效），在Linux平台上一些DE会正确响应左键（如Deepin），也有其他的DE将左键响应为右键点击（如Ubuntu）-->
             <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE5C1;}" 

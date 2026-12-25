@@ -108,9 +108,150 @@ public class PluginService : IPluginService
     }
 
     /// <summary>
+    /// 兼容层：检查插件声明的 API 版本。
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>低于 2.0.0.0 的插件（ClassIsland 1.x 时代的旧插件）运行时 API 完全不兼容，直接标记为错误；</item>
+    /// <item>高于当前应用版本的插件<strong>不</strong>阻止加载，只提示——市场的插件在 API 上基本是向后兼容的，
+    /// 直接拒载会让用户升级插件后完全用不了；</item>
+    /// <item>没有声明或无法解析 API 版本的插件同样放行，交给实际加载过程检验。</item>
+    /// </list>
+    /// </remarks>
+    private static void CheckApiVersionCompatibility(PluginInfo info)
+    {
+        var manifest = info.Manifest;
+        if (!Version.TryParse(manifest.ApiVersion, out var apiVersion))
+        {
+            Console.WriteLine($"[插件兼容] {manifest.Name}({manifest.Id}) 未声明有效的 API 版本（\"{manifest.ApiVersion}\"），将尝试加载。");
+            return;
+        }
+
+        // 兼容层：把 "2.0" 这类省略段位的写法补齐为 "2.0.0.0"，
+        // 否则 Version 的默认 Build/Revision 是 -1，会被误判成低于 2.0.0.0。
+        apiVersion = NormalizeVersion(apiVersion);
+
+        if (apiVersion < new Version(2, 0, 0, 0))
+        {
+            info.LoadStatus = PluginLoadStatus.Error;
+            info.Exception = new InvalidOperationException(
+                $"不兼容的 API 版本 {apiVersion}。插件的 API 版本需要至少为 2.0.0.0 才能被当前版本的 ClassIsland 加载。");
+            PluginLoadedStatus.Add(info);
+            return;
+        }
+
+        if (Version.TryParse(AppBase.AppVersion, out var hostVersion) &&
+            apiVersion > NormalizeVersion(hostVersion))
+        {
+            Console.WriteLine($"[插件兼容] {manifest.Name}({manifest.Id}) 声明的 API 版本 {apiVersion} 高于当前应用的 {hostVersion}，仍会尝试加载。");
+        }
+    }
+
+    /// <summary>
+    /// 把省略段位的版本号补齐为四段，缺失部分按 0 处理（<see cref="Version"/> 默认是 -1）。
+    /// </summary>
+    private static Version NormalizeVersion(Version version)
+    {
+        return new Version(
+            version.Major,
+            version.Minor,
+            Math.Max(version.Build, 0),
+            Math.Max(version.Revision, 0));
+    }
+
+    /// <summary>
+    /// 兼容层：把插件加载过程中的底层异常翻译成用户能看懂的说明，同时保留原始异常链。
+    /// </summary>
+    private static Exception BuildLoadException(PluginManifest manifest, Exception ex)
+    {
+        string? hint = null;
+        if (ex is ReflectionTypeLoadException reflectionTypeLoadException)
+        {
+            var loaders = reflectionTypeLoadException.LoaderExceptions
+                .Where(x => x != null)
+                .Select(x => x!)
+                .ToArray();
+            var loaderMessages = loaders
+                .Select(x => x.Message)
+                .Distinct()
+                .ToArray();
+            if (loaderMessages.Length > 0)
+            {
+                hint = $"插件类型加载失败：{string.Join("；", loaderMessages)}";
+            }
+
+            // 缺依赖的情况优先给出可操作的提示，覆盖上面那段英文异常。
+            var missingHint = loaders.Select(MissingAssemblyHint).FirstOrDefault(x => x != null);
+            if (missingHint != null)
+            {
+                hint = missingHint;
+            }
+        }
+
+        hint ??= ex switch
+        {
+            FileLoadException when IsInvalidAssemblyPathError(ex) =>
+                "插件文件路径异常，无法读取该插件。请确认插件目录完整，重新安装插件后再试。",
+            FileNotFoundException or FileLoadException =>
+                MissingAssemblyHint(ex) ??
+                "缺少依赖程序集，或依赖的版本与当前应用不匹配。请确认插件包完整；如果插件自带 ClassIsland.Core 等核心程序集，可尝试删除后重试。",
+            TypeLoadException or MissingMethodException or MissingFieldException =>
+                "插件使用了当前版本中不存在的接口。请更新插件，或确认该插件与当前 ClassIsland 版本兼容。",
+            BadImageFormatException =>
+                "插件程序集架构不匹配（例如 32 位插件运行在 64 位进程中）。",
+            _ => null
+        };
+
+        var message = $"插件 {manifest.Name}({manifest.Id}) 加载失败：{ex.Message}";
+        if (!string.IsNullOrEmpty(hint))
+        {
+            message += $"{Environment.NewLine}可能原因：{hint}";
+        }
+
+        return new InvalidOperationException(message, ex);
+    }
+
+    /// <summary>
+    /// 判断加载失败是否由程序集路径无效引起，而不是真的缺少程序集。
+    /// </summary>
+    private static bool IsInvalidAssemblyPathError(Exception ex) =>
+        ex is FileLoadException { InnerException: ArgumentException };
+
+    /// <summary>
+    /// 兼容层：把「缺少某个依赖程序集」翻译成可直接照做的建议。
+    /// </summary>
+    /// <remarks>
+    /// 不少插件把自己的第三方依赖（如 OpenCV、Dlib 这类带原生库的包）误当作宿主会提供的框架库，
+    /// 打包时没有带上。这类缺失宿主无法代为补齐，只能给出明确的处理方式，避免用户只看到一串英文异常。
+    /// </remarks>
+    private static string? MissingAssemblyHint(Exception ex)
+    {
+        var name = ex switch
+        {
+            FileNotFoundException fileNotFound => fileNotFound.FileName,
+            FileLoadException fileLoad => fileLoad.FileName,
+            _ => null
+        };
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        name = name.Split(',')[0].Trim();
+        if (name.Length == 0)
+        {
+            return null;
+        }
+
+        return $"缺少依赖程序集「{name}」。这个库不属于运行环境内置范围，需要由插件自己提供：" +
+               $"可以把 {name}.dll（以及配套的原生库）放进插件目录后重试，或联系插件作者更新打包方式。";
+    }
+
+    /// <summary>
     /// 初始化插件
     /// </summary>
-    public static void InitializePlugins(HostBuilderContext context, IServiceCollection services)
+    public static void InitializePlugins(HostBuilderContext context, IServiceCollection services, bool loadPluginAssemblies = true)
     {
         if (!Directory.Exists(PluginsRootPath))
         {
@@ -166,12 +307,23 @@ public class PluginService : IPluginService
                 info.LoadStatus = PluginLoadStatus.Disabled;
                 PluginLoadedStatus.Add(info);
             }
-            if (info.IsEnabled && Version.TryParse(info.Manifest.ApiVersion, out var apiVersion) && apiVersion < new Version(2, 0, 0, 0))
+            if (loadPluginAssemblies && info.IsEnabled)
             {
-                info.LoadStatus = PluginLoadStatus.Error;
-                info.Exception = new InvalidOperationException($"不兼容的 API 版本 {apiVersion}。插件的 API 版本需要至少为 2.0.0.0 才能被当前版本的 ClassIsland 加载。");
-                PluginLoadedStatus.Add(info);
+                CheckApiVersionCompatibility(info);
             }
+        }
+
+        // 安全模式：只扫描清单，让插件页面能列出、并卸载插件，但不加载任何程序集。
+        if (!loadPluginAssemblies)
+        {
+            foreach (var info in IPluginService.LoadedPluginsInternal.Where(x => x.LoadStatus == PluginLoadStatus.NotLoaded))
+            {
+                info.LoadStatus = PluginLoadStatus.Skipped;
+                info.AddCompatibilityNote("安全模式：本次启动未加载任何插件，可以在此页面查看或卸载插件。");
+            }
+
+            Console.WriteLine("安全模式：已跳过插件程序集加载。");
+            return;
         }
         var loadOrder = ResolveLoadOrder(IPluginService.LoadedPluginsInternal.Where(x => x.LoadStatus == PluginLoadStatus.NotLoaded).ToList());
         Console.WriteLine($"Resolved load order: {string.Join(", ", loadOrder)}");
@@ -187,7 +339,7 @@ public class PluginService : IPluginService
             var pluginDir = info.PluginFolderPath;
             try
             {
-                var fullPath = Path.GetFullPath(Path.Combine(pluginDir, manifest.EntranceAssembly));
+                var fullPath = ResolveEntranceAssemblyPath(pluginDir, manifest.EntranceAssembly);
                 var loadContext = new PluginLoadContext(info, fullPath, forceMonoPluginLoadBehavior);
                 PluginLoadContexts[info.Manifest.Id] = loadContext;
                 var asm = loadContext.LoadFromAssemblyName(
@@ -229,10 +381,10 @@ public class PluginService : IPluginService
             }
             catch (Exception ex)
             {
-                info.Exception = ex;
+                info.Exception = BuildLoadException(manifest, ex);
                 info.LoadStatus = PluginLoadStatus.Error;
                 PluginLoadedStatus.Add(info);
-                // Console.WriteLine($"Failed to initialize plugin {manifest.Name}:"+ex);
+                Console.WriteLine($"[插件加载失败] {manifest.Name}({manifest.Id}) {manifest.Version}：{ex}");
             }
         }
         
@@ -296,6 +448,46 @@ public class PluginService : IPluginService
         {
             ZipFile.CreateFromDirectory(plugin.PluginFolderPath, outputStream);
         });
+    }
+
+    /// <summary>
+    /// 解析插件入口程序集的实际路径。
+    /// </summary>
+    /// <remarks>
+    /// 兼容层：清单里的程序集名大小写与实际文件不一致时，Windows 上碰巧能加载，Linux / macOS 上会直接找不到；
+    /// 另外有些插件包把入口程序集放在子目录里，清单却只写了文件名。
+    /// 这里在直接拼路径失败后做一次不区分大小写的兜底搜索，避免这类打包问题让整个插件加载失败。
+    /// </remarks>
+    private static string ResolveEntranceAssemblyPath(string pluginDir, string entranceAssembly)
+    {
+        var fullPath = Path.GetFullPath(Path.Combine(pluginDir, entranceAssembly));
+        if (File.Exists(fullPath))
+        {
+            return fullPath;
+        }
+
+        var fileName = Path.GetFileName(entranceAssembly.Replace('\\', '/'));
+        if (string.IsNullOrEmpty(fileName))
+        {
+            return fullPath;
+        }
+
+        try
+        {
+            var match = Directory
+                .EnumerateFiles(pluginDir, "*.dll", SearchOption.AllDirectories)
+                .FirstOrDefault(x => Path.GetFileName(x).Equals(fileName, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+            {
+                return Path.GetFullPath(match);
+            }
+        }
+        catch
+        {
+            // 目录不可读时保持原路径，让上层给出原始异常。
+        }
+
+        return fullPath;
     }
 
     private static List<string> ResolveLoadOrder(List<PluginInfo> plugins)

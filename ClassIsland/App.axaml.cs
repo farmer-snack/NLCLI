@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using ClassIsland.Core.Abstractions.Services;
 using ClassIsland.Core.Abstractions.Services.Management;
 using ClassIsland.Core.Controls;
+using ClassIsland.Helpers;
 using ClassIsland.Shared;
 using ClassIsland.Models;
 using ClassIsland.Models.Profile;
@@ -268,6 +269,9 @@ public partial class App : AppBase, IAppHost
         if (DesktopLifetime != null)
         {
             DesktopLifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            // 系统关机/注销留给应用的时间很短，Stop() 里通过 Dispatcher 投递的保存可能来不及执行，
+            // 所以在关机请求阶段同步保存一次。保存方法本身是幂等的。
+            DesktopLifetime.ShutdownRequested += (_, _) => SaveAllConfigs("系统正在关机。");
         }
         IconExpressionHelper.RegisterHandler("fluent", args => new FluentIconSource(args[0]));
         IconExpressionHelper.RegisterHandler("lucide", args => new LucideIconSource(args[0]));
@@ -363,6 +367,21 @@ public partial class App : AppBase, IAppHost
 
     private void App_OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        // FluentAvalonia 3.x 的 Expander 展开动画存在缺陷：ExpanderInfo.HandleExpanderTemplateApplied
+        // 在模板应用时对 NameScope.Get("ExpanderContentClip") 的返回值未判空就传给
+        // ElementComposition.GetElementVisual，部件缺失时会抛 NullReferenceException。
+        // 该异常发生在 async void 动画的延续里，最终冒泡到 Dispatcher；它只影响一次展开动画，
+        // 不影响数据与功能，不该弹崩溃窗口或中断应用。这里按堆栈精确识别并降级为一条警告日志。
+        // 官方 3.0.0/3.0.1/3.0.2/3.1.0 的该方法均未判空，升级依赖无法规避，故在此隔离。
+        if (IsFluentAvaloniaExpanderAnimationException(e.Exception))
+        {
+            Logger?.LogWarning(e.Exception,
+                "已隔离 FluentAvalonia Expander 展开动画的空引用异常（不影响功能）：{Message}",
+                e.Exception.Message);
+            e.Handled = true;
+            return;
+        }
+
         // COMException: UCEERR_RENDERTHREADFAILURE (0x88980406)
         if (e.Exception is COMException comException && (uint)comException.HResult == 0x88980406)
         {
@@ -378,6 +397,41 @@ public partial class App : AppBase, IAppHost
             ProcessWpfCriticalException(e.Exception);
         }
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// 判断是否为 FluentAvalonia Expander 展开动画的已知空引用异常。
+    /// 必须同时满足：某一层异常是 NullReferenceException，且该层堆栈命中
+    /// FAExpanderExt.HandleExpanderTemplateApplied。
+    /// 条件做得足够窄，避免把真正严重的空引用误判为良性而吞掉。
+    /// </summary>
+    private static bool IsFluentAvaloniaExpanderAnimationException(Exception exception)
+    {
+        // 沿 InnerException 链向内展开，覆盖 async void 动画经 Task / 反射被
+        // AggregateException、TargetInvocationException 等包装后抛出的情况。
+        // 不能只看最外层：若 NRE 被包在聚合异常里，最外层并不是 NullReferenceException，
+        // 若在此之前就返回 false，展开逻辑就成了死代码，隔离会失效、崩溃窗口照弹。
+        for (var current = exception; current != null; current = current.InnerException)
+        {
+            if (current is not NullReferenceException)
+            {
+                continue;
+            }
+
+            var stack = current.StackTrace;
+            if (string.IsNullOrEmpty(stack))
+            {
+                continue;
+            }
+
+            if (stack.Contains("FAExpanderExt", StringComparison.Ordinal) &&
+                stack.Contains("HandleExpanderTemplateApplied", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void ProcessWpfCriticalException(Exception ex)
@@ -560,7 +614,6 @@ public partial class App : AppBase, IAppHost
         SentrySdk.ConfigureScope(s => s.Transaction = transaction);
         var spanPreInit = transaction.StartChild("startup-init");
         Dispatcher.UIThread.UnhandledException += App_OnDispatcherUnhandledException;
-        MyWindow.ShowOssWatermark = ApplicationCommand.ShowOssWatermark;
         //DependencyPropertyHelper.ForceOverwriteDependencyPropertyDefaultValue(FrameworkElement.FocusVisualStyleProperty,
         //    Resources[SystemParameters.FocusVisualStyleKey]);
 
@@ -594,27 +647,6 @@ public partial class App : AppBase, IAppHost
             }
         }
         
-#if RELEASE
-        // TODO: 退出 DP 后记得删
-        await new FATaskDialog()
-        {
-            Title = "ClassIsland",
-            Header = "欢迎使用 2.2-Misha Developer Preview",
-            Content = "此版本仅供开发人员进行早期预览，稳定性欠佳，不适用于生产环境或日常使用。如果您在使用的过程中遇到问题，欢迎前往 GitHub issues 上提交 issue！",
-            IconSource = new AdvancedImageIconSource()
-            {
-                Uri = "avares://ClassIsland/Assets/HoYoStickers/米沙_欢迎光临.png"
-            },
-            XamlRoot = GetRootWindow(),
-            Buttons = [
-                new FATaskDialogButton("确定", true)
-                {
-                    IsDefault = true
-                }
-            ]
-        }.ShowAsync();
-#endif
-
         // 检测临时目录
         if (Environment.CurrentDirectory.Contains(Path.GetTempPath()))
         {
@@ -707,6 +739,8 @@ public partial class App : AppBase, IAppHost
         spanProcessUpdate.Finish();
 
         FileFolderService.CreateFolders();
+        // 在插件扫描之前，把旧版本（通过开机自启项定位）的插件与备份包复制过来。
+        LegacyDataMigrationHelper.Run();
         PluginService.ProcessPluginsInstall();
         bool isSystemSpeechSystemExist = false;
         var spanHostBuilding = spanPreInit.StartChild("startup-host-building");
@@ -719,6 +753,13 @@ public partial class App : AppBase, IAppHost
         AppBase.CurrentLifetime = ClassIsland.Core.Enums.ApplicationLifetime.StartingOffline;
         Logger = GetService<ILogger<App>>();
         Logger.LogInformation("ClassIsland {}", AppVersionLong);
+        foreach (var migration in LegacyDataMigrationHelper.Results)
+        {
+            Logger.LogInformation(
+                "已从旧版本 {Root} 迁移插件 {Copied} 个、备份包 {Backups} 个，跳过同名插件 {Skipped} 个，失败 {Failed} 个",
+                migration.LegacyRoot, migration.CopiedPlugins, migration.CopiedBackups, migration.SkippedPlugins,
+                migration.FailedPlugins);
+        }
         if (App.ApplicationCommand.Diagnostic)
         {
             var diagService = GetService<DiagnosticService>();
@@ -808,6 +849,32 @@ public partial class App : AppBase, IAppHost
         if (Settings.IsSplashEnabled)
         {
             await GetService<ISplashService>().StartSplash();
+        }
+
+        // 音频服务会加载 miniaudio.dll 等原生库，而这些库依赖 VC++ 运行库。在缺少
+        // VCRUNTIME140.dll 的机器上直接初始化会让整个程序在启动阶段崩溃（0x8007007E），
+        // 所以先补齐依赖：缺失的 VC++ 运行库自动下载安装，缺失的 NuGet 原生库自动还原。
+        if (Settings.IsNativeDependencyAutoRepairEnabled)
+        {
+            try
+            {
+                var nativeDependencyService = GetService<NativeDependencyService>();
+                var repairResult = await nativeDependencyService.EnsureAsync(
+                    new Progress<string>(message =>
+                        GetService<ISplashService>().SetDetailedStatus(message)));
+                if (repairResult is { RemainingIssues.Count: > 0 })
+                {
+                    Logger?.LogWarning("仍有 {Count} 项原生依赖问题未解决：{Issues}",
+                        repairResult.RemainingIssues.Count,
+                        string.Join("；", repairResult.RemainingIssues.Select(x => x.Description)));
+                }
+            }
+            catch (Exception ex)
+            {
+                // 依赖检查失败不能阻断启动：音频服务已经改成延迟初始化，
+                // 就算运行库没补上，其它功能仍然可以正常使用。
+                Logger?.LogWarning(ex, "检查原生库依赖失败，继续启动。");
+            }
         }
 
         // 提前初始化好音频服务，防止在其他地方出现重复初始化的问题
@@ -1040,6 +1107,17 @@ public partial class App : AppBase, IAppHost
         SentrySdk.ConfigureScope(s => s.Transaction = null);
         GetService<IAutomationService>();
         GetService<IRulesetService>().NotifyStatusChanged();
+        if (LegacyDataMigrationHelper.Results.Count > 0)
+        {
+            var migratedPlugins = LegacyDataMigrationHelper.Results.Sum(x => x.CopiedPlugins);
+            var migratedBackups = LegacyDataMigrationHelper.Results.Sum(x => x.CopiedBackups);
+            var skippedPlugins = LegacyDataMigrationHelper.Results.Sum(x => x.SkippedPlugins);
+            var failedItems = LegacyDataMigrationHelper.Results.Sum(x => x.FailedPlugins + x.FailedBackups);
+            var message = $"已从旧版本目录复制 {migratedPlugins} 个插件、{migratedBackups} 个备份包" +
+                          (skippedPlugins > 0 ? $"，{skippedPlugins} 个同名插件保留了当前版本" : "") +
+                          (failedItems > 0 ? $"，{failedItems} 项复制失败，详见 Logs/legacy-migration.log" : "") + "。";
+            PlatformServices.DesktopToastService.ShowToastAsync("已迁移旧版本数据", message);
+        }
         File.Delete(startupCountFilePath);
         if (ConfigureFileHelper.Errors.FirstOrDefault(x => x.Critical) != null)
         {
@@ -1219,6 +1297,35 @@ public partial class App : AppBase, IAppHost
     }
 
     /// <summary>
+    /// 把所有配置同步写入磁盘。
+    /// </summary>
+    /// <remarks>
+    /// 关机、注销等场景下进程随时可能被系统结束，不能依赖 UI 线程的异步投递。
+    /// </remarks>
+    private void SaveAllConfigs(string note)
+    {
+        // 每个配置各自兜底。原来四个保存共用一个 try：最先执行的 Settings 一旦失败
+        // （关机瞬间文件被占用、目录只读、磁盘满），后面的课表档案、自动化规则、
+        // 组件方案就全部不执行了 —— 恰恰把最宝贵的那份丢掉。
+        SaveSafely(() => IAppHost.Host?.Services.GetService<SettingsService>()?.SaveSettings(note), "设置");
+        SaveSafely(() => IAppHost.Host?.Services.GetService<IAutomationService>()?.SaveConfig(note), "自动化配置");
+        SaveSafely(() => IAppHost.Host?.Services.GetService<IProfileService>()?.SaveProfile(), "档案");
+        SaveSafely(() => IAppHost.Host?.Services.GetService<IComponentsService>()?.SaveConfig(), "组件配置");
+    }
+
+    private void SaveSafely(Action save, string name)
+    {
+        try
+        {
+            save();
+        }
+        catch (Exception exception)
+        {
+            Logger?.LogError(exception, "保存{ConfigName}失败", name);
+        }
+    }
+
+    /// <summary>
     /// 停止主应用程序并进行必要的清理。
     /// </summary>
     public override void Stop()
@@ -1244,10 +1351,7 @@ public partial class App : AppBase, IAppHost
                 {
                     IAppHost.Host?.Services.GetService<ILessonsService>()?.StopMainTimer();
                     IAppHost.Host?.StopAsync(TimeSpan.FromSeconds(5));
-                    IAppHost.Host?.Services.GetService<SettingsService>()?.SaveSettings("停止当前应用程序。");
-                    IAppHost.Host?.Services.GetService<IAutomationService>()?.SaveConfig("停止当前应用程序。");
-                    IAppHost.Host?.Services.GetService<IProfileService>()?.SaveProfile();
-                    IAppHost.Host?.Services.GetService<IComponentsService>()?.SaveConfig();
+                    SaveAllConfigs("停止当前应用程序。");
                 }
                 if (PlatformServices.WindowPlatformService is IDisposable d)
                 {
@@ -1312,7 +1416,9 @@ public partial class App : AppBase, IAppHost
         {
             return;
         }
-        IAppHost.GetService<SettingsWindowNew>().Open("about");
+        // 关于页已经整页移除。继续传 "about" 会命中 null 页面、静默什么都不做，
+        // 这里改为打开设置窗口的默认页，至少让菜单项有可见反馈。
+        IAppHost.GetService<SettingsWindowNew>().Open();
     }
 
     private void NativeMenuItemExit_OnClick(object? sender, EventArgs e)

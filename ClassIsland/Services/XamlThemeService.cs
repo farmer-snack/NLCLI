@@ -48,6 +48,28 @@ public class XamlThemeService : ObservableRecipient, IXamlThemeService
     public static readonly string EnabledThemesPath = Path.Combine(CommonDirectories.AppConfigPath, "EnabledThemes.json");
     public static readonly string ThemesPkgRootPath = Path.Combine(CommonDirectories.AppCacheFolderPath, "ThemePackages");
 
+    /// <summary>
+    /// 默认启用的主界面主题。液态玻璃只是主题页面里的一个可选项，不作为默认。
+    /// </summary>
+    public const string DefaultThemeId = "classisland.fluent";
+
+    /// <summary>
+    /// 曾被设为默认、现在仅作为可选项保留的内置主题。
+    /// </summary>
+    private const string LegacyLiquidGlassThemeId = "classisland.liquidglass";
+
+    /// <summary>
+    /// 旧版本把液态玻璃设为默认时写下的迁移标记，只用于清理，不再参与判断。
+    /// </summary>
+    private static readonly string LegacyDefaultThemeMigrationPath =
+        Path.Combine(CommonDirectories.AppConfigPath, "DefaultThemeMigration");
+
+    /// <summary>
+    /// 「取消液态玻璃默认」回滚标记。写入后不再自动改动用户的主题选择。
+    /// </summary>
+    public static readonly string LiquidGlassDefaultRollbackPath =
+        Path.Combine(CommonDirectories.AppConfigPath, "LiquidGlassDefaultRollback");
+
     public ObservableCollection<ThemeInfo> Themes { get; } = [];
 
     public ObservableDictionary<string, ThemeInfo> MergedThemes
@@ -80,7 +102,15 @@ public class XamlThemeService : ObservableRecipient, IXamlThemeService
         EnabledThemes = ConfigureFileHelper.LoadConfig<ObservableCollection<string>>(EnabledThemesPath);
         if (EnabledThemes.Count == 0)
         {
-            EnabledThemes.Add("classisland.fluent");
+            EnabledThemes.Add(DefaultThemeId);
+            // 全新安装没有经历过「液态玻璃被设为默认」的旧版本，配置里不会有需要回滚的痕迹，
+            // 但同样要落下回滚标记：否则用户以后在主题页主动选中液态玻璃（启用列表恰好只有它）时，
+            // 下次启动会被 RollbackLiquidGlassDefault 误判为旧版残留，强制改回 Fluent。
+            TryWriteLiquidGlassRollbackMarker();
+        }
+        else
+        {
+            RollbackLiquidGlassDefault();
         }
         EnabledThemes.CollectionChanged +=
             (_, _) => ConfigureFileHelper.SaveConfig(EnabledThemesPath, EnabledThemes);
@@ -92,6 +122,82 @@ public class XamlThemeService : ObservableRecipient, IXamlThemeService
         ProcessThemeInstall();
         // LoadAllThemes();
         //LoadThemeSource();
+    }
+
+    /// <summary>
+    /// 撤销旧版本「把液态玻璃设为默认」的一次性迁移。
+    /// </summary>
+    /// <remarks>
+    /// 旧版本会把从未调整过主题的配置从 classisland.fluent 改成 classisland.liquidglass，
+    /// 首次运行更是直接写入液态玻璃。只改代码里的默认值对这些已有配置无效，升级后
+    /// 看到的仍然是液态玻璃，所以要把「启用列表恰好只有液态玻璃」的配置回滚成默认主题。
+    /// 标记必须先写成功再改配置：否则写标记失败时，每次启动都会把用户后来主动选的
+    /// 液态玻璃又改回去。只做一次，之后用户主动选回液态玻璃不会再被干预。
+    /// </remarks>
+    private void RollbackLiquidGlassDefault()
+    {
+        if (File.Exists(LiquidGlassDefaultRollbackPath) || !TryWriteLiquidGlassRollbackMarker())
+        {
+            return;
+        }
+
+        if (EnabledThemes.Count == 1 && EnabledThemes[0] == LegacyLiquidGlassThemeId)
+        {
+            EnabledThemes[0] = DefaultThemeId;
+            try
+            {
+                // 这里 EnabledThemes 的 CollectionChanged 还没订阅，必须显式落盘。
+                ConfigureFileHelper.SaveConfig(EnabledThemesPath, EnabledThemes);
+                Logger.LogInformation("已将默认主界面主题从 {} 回滚到 {}", LegacyLiquidGlassThemeId, DefaultThemeId);
+            }
+            catch (Exception ex)
+            {
+                // 内存里改了、磁盘上没改，本次会话看起来已经回滚。标记保持已写状态，
+                // 不删标记重试：磁盘故障恢复后用户可能已经主动选了液态玻璃，重试会把
+                // 用户自己的选择又改掉。液态玻璃现在是可选项，用户可在主题页自行换回。
+                Logger.LogWarning(ex, "回滚后的主题配置保存失败，本次不再重试");
+            }
+        }
+
+        // 旧迁移标记已经没有作用，顺手清掉，避免配置目录里留下无意义的残留文件。
+        try
+        {
+            if (File.Exists(LegacyDefaultThemeMigrationPath))
+            {
+                File.Delete(LegacyDefaultThemeMigrationPath);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "无法清理旧的主题迁移标记");
+        }
+    }
+
+    /// <summary>
+    /// 写入「已处理过液态玻璃默认回滚」标记。只有写成功才允许改动用户配置。
+    /// </summary>
+    private bool TryWriteLiquidGlassRollbackMarker()
+    {
+        if (File.Exists(LiquidGlassDefaultRollbackPath))
+        {
+            return true;
+        }
+
+        try
+        {
+            var directory = Path.GetDirectoryName(LiquidGlassDefaultRollbackPath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+            File.WriteAllText(LiquidGlassDefaultRollbackPath, DateTimeOffset.Now.ToString("O"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "无法写入主题回滚标记，跳过本次回滚以免反复改动用户选择");
+            return false;
+        }
     }
 
     public void LoadAllThemes()
@@ -360,17 +466,33 @@ public class XamlThemeService : ObservableRecipient, IXamlThemeService
             if (args.Error != null)
             {
                 spanDownload.Finish(args.Error, SpanStatus.InternalError);
-                throw new Exception($"无法下载主题 {id}：{args.Error.Message}", args.Error);
+                // 这里是 Downloader 的事件回调，抛出去的异常没有任何 await 能接住，
+                // 会直接终止进程（表现为「下载主题时应用突然消失」）。
+                // 把错误挂到任务上，由下面的 await StartAsync / catch 统一处理。
+                Logger.LogError(args.Error, "无法下载主题 {ThemeId}", id);
+                task.Exception = args.Error;
+                return;
             }
-            spanDownload.Finish(SpanStatus.Ok);
 
-            var spanValidateChecksum = transaction.StartChild("validate");
-            ChecksumHelper.VerifyChecksum(archive, md5);
-            spanValidateChecksum.Finish(SpanStatus.Ok);
+            // 校验、改名同样可能失败（磁盘满、文件被占用、校验不匹配），
+            // 事件回调里一律不能抛。
+            try
+            {
+                spanDownload.Finish(SpanStatus.Ok);
 
-            var spanMoveToCache = transaction.StartChild("moveToCache");
-            File.Move(archive, destFileName, true);
-            spanMoveToCache.Finish(SpanStatus.Ok);
+                var spanValidateChecksum = transaction.StartChild("validate");
+                ChecksumHelper.VerifyChecksum(archive, md5);
+                spanValidateChecksum.Finish(SpanStatus.Ok);
+
+                var spanMoveToCache = transaction.StartChild("moveToCache");
+                File.Move(archive, destFileName, true);
+                spanMoveToCache.Finish(SpanStatus.Ok);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "主题 {ThemeId} 下载完成后的校验/落盘失败", id);
+                task.Exception = ex;
+            }
         };
         download.DownloadProgressChanged += (sender, args) =>
         {
@@ -381,6 +503,12 @@ public class XamlThemeService : ObservableRecipient, IXamlThemeService
             BindDownloadTasks();
             stopwatch.Start();
             await download.StartAsync(task.CancellationToken);
+            // 事件回调里的错误只写到了 task.Exception，StartAsync 本身可能正常返回。
+            // 不在这里补一次检查，就会拿着一个不存在的文件去 InstallTheme。
+            if (task.Exception != null)
+            {
+                throw new InvalidOperationException($"主题 {id} 下载失败：{task.Exception.Message}", task.Exception);
+            }
             if (!Themes.Any(x => x.Manifest.Id == id && EnabledThemes.Contains(id)))
             {
                 InstallTheme(destFileName);

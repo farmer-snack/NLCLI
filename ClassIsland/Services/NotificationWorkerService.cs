@@ -45,6 +45,21 @@ public class NotificationWorkerService : INotificationWorkerService
     public ITopmostEffectPlayer TopmostEffectPlayer { get; }
 
     private List<(NotificationRequest request, bool overlay)> PlayingRequests { get; } = [];
+
+    /// <summary>
+    /// <see cref="PlayingRequests"/> 的同步锁。
+    /// </summary>
+    /// <remarks>
+    /// 这个列表在 UI 线程的主计时器里被遍历（刷新进度），而增删发生在提醒处理器里。
+    /// 处理器虽然多数时候由 UI 线程的消费者驱动，但票据取消、链式取消都可能从后台线程
+    /// 恢复续体，裸 <see cref="List{T}"/> 被并发修改会让遍历抛「集合已修改」。
+    /// </remarks>
+    private readonly object _playingRequestsLock = new();
+
+    /// <summary>
+    /// 票据取消后等待 processor 收尾的兜底时间。
+    /// </summary>
+    private static readonly TimeSpan CancellationSettledFallbackDelay = TimeSpan.FromSeconds(1.5);
     
     public NotificationWorkerService(ISpeechService speechService,
         IAudioService audioService, 
@@ -68,7 +83,12 @@ public class NotificationWorkerService : INotificationWorkerService
     private void LessonsServiceOnPostMainTimerTicked(object? sender, EventArgs e)
     {
         var now = ExactTimeService.GetCurrentLocalDateTime();
-        foreach (var (request, overlay) in PlayingRequests)
+        (NotificationRequest request, bool overlay)[] snapshot;
+        lock (_playingRequestsLock)
+        {
+            snapshot = PlayingRequests.ToArray();
+        }
+        foreach (var (request, overlay) in snapshot)
         {
             if (!overlay || request.OverlayContent is not {} content)
             {
@@ -128,13 +148,35 @@ public class NotificationWorkerService : INotificationWorkerService
             ? settings.NotificationEffectId
             : request.EffectId ?? SettingsService.Settings.NotificationEffectId;
 
-        var cancellationCompletedSource = new TaskCompletionSource();
+        var cancellationCompletedSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         cancellationTokenSource.Token.Register(() =>
         {
             if (request.State != NotificationState.Playing)
             {
                 cancellationCompletedSource.TrySetResult();
+                return;
             }
+
+            // 票据取消时请求仍是 Playing，说明还有 processor 在跑，正常情况下它的 finally 会完成这个信号。
+            // 但存在「遮罩正常结束、正文因为时长为 0 被直接跳过」这种没有任何 processor 收尾的路径，
+            // 一旦没人完成信号，宿主侧的等待就会一直挂着，之后这条提醒再也派发不出去。
+            // 这里挂一个延迟兜底：宁可让重排早一点，也不要让整条链路停摆。
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(CancellationSettledFallbackDelay).ConfigureAwait(false);
+                    if (cancellationCompletedSource.TrySetResult())
+                    {
+                        Logger.LogDebug("票据取消后迟迟没有收尾，已强制放行：{}", request.GetHashCode());
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // 纯粹是兜底，失败也不该影响任何调用方。
+                    Logger.LogDebug(ex, "提醒票据取消兜底等待失败");
+                }
+            }, CancellationToken.None);
         });
         // 提醒音效的取消令牌，与整个提醒请求的取消令牌关联，
         // 使音效在整个提醒（遮罩+正文）播放完毕或被打断时才取消，而非在遮罩阶段结束时就取消。
@@ -179,6 +221,42 @@ public class NotificationWorkerService : INotificationWorkerService
         await ProcessNotificationSessionCore(request, request.OverlayContent, request.OverlaySession, false, cancellationToken, settings, cancellationCompletedSource, soundsCts);
     };
 
+    /// <summary>
+    /// 播放提醒音效。自定义音效文件缺失或损坏时回退到内置音效，避免提醒直接变成静音。
+    /// </summary>
+    private void PlayNotificationSound(string? soundPath, CancellationToken cancellationToken)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(soundPath))
+                {
+                    if (File.Exists(soundPath))
+                    {
+                        await AudioService.PlayAudioAsync(soundPath,
+                            (float)SettingsService.Settings.NotificationSoundVolume, cancellationToken);
+                        return;
+                    }
+
+                    Logger.LogWarning("提醒音效文件不存在，已回退到内置音效：{}", soundPath);
+                }
+
+                using var stream = AssetLoader.Open(INotificationProvider.DefaultNotificationSoundUri);
+                await AudioService.PlayAudioAsync(stream,
+                    (float)SettingsService.Settings.NotificationSoundVolume, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                // 之前这里用丢弃的 Task 直接播放，异常被吞掉，音效失效时看不出任何原因。
+                Logger.LogError(e, "无法播放提醒音效：{}", soundPath);
+            }
+        }, CancellationToken.None);
+    }
+
     private async Task ProcessNotificationSessionCore(NotificationRequest request,
         NotificationContent content,
         NotificationPlayingSessionInfo session,
@@ -192,7 +270,10 @@ public class NotificationWorkerService : INotificationWorkerService
         var duration = SetupNotificationSessionTiming(id, content, session);
         request.State = NotificationState.Playing;
         var tuple = (request, !isMask);
-        PlayingRequests.Add(tuple);
+        lock (_playingRequestsLock)
+        {
+            PlayingRequests.Add(tuple);
+        }
         Logger.LogTrace("[{id}] Start session, isMask={isMask}, duration={duration}", id, isMask, duration);
         try
         {
@@ -204,28 +285,8 @@ public class NotificationWorkerService : INotificationWorkerService
             
             if (!session.HasSoundsPlayed && isMask && settings.IsNotificationSoundEnabled && SettingsService.Settings.AllowNotificationSound)
             {
-                try
-                {
-                    Logger.LogInformation("即将播放提醒音效：{}", settings.NotificationSoundPath);
-                    if (string.IsNullOrWhiteSpace(settings.NotificationSoundPath))
-                    {
-                        _ = Task.Run(async () =>
-                        {
-                            using var stream = AssetLoader.Open(INotificationProvider.DefaultNotificationSoundUri);
-                            await AudioService.PlayAudioAsync(stream,
-                                (float)SettingsService.Settings.NotificationSoundVolume, soundsCts.Token);
-                        }, soundsCts.Token);
-                    }
-                    else
-                    {
-                        _ = AudioService.PlayAudioAsync(settings.NotificationSoundPath,
-                            (float)SettingsService.Settings.NotificationSoundVolume, soundsCts.Token);
-                    }
-                }
-                catch (Exception e)
-                {
-                    Logger.LogError(e, "无法播放提醒音效：{}", settings.NotificationSoundPath);
-                }
+                Logger.LogInformation("即将播放提醒音效：{}", settings.NotificationSoundPath);
+                PlayNotificationSound(settings.NotificationSoundPath, soundsCts.Token);
             }
             
             session.HasSoundsPlayed = true;
@@ -255,15 +316,52 @@ public class NotificationWorkerService : INotificationWorkerService
         }
         finally
         {
-            var playedTime = session.TimingStopwatch.Elapsed;
-            session.TimingStopwatch.Reset();
-            session.SessionPlayedTime += playedTime;
-            Logger.LogTrace("[{id}] END session, isMask={isMask}, playedTime={playedTime}", id, isMask, playedTime);
-            PlayingRequests.Remove(tuple);
-            if (cancellationToken.IsCancellationRequested)
+            try
             {
-                await soundsCts.CancelAsync();
-                cancellationCompletedSource.TrySetResult();
+                var playedTime = session.TimingStopwatch.Elapsed;
+                session.TimingStopwatch.Reset();
+                session.SessionPlayedTime += playedTime;
+                Logger.LogTrace("[{id}] END session, isMask={isMask}, playedTime={playedTime}", id, isMask, playedTime);
+                lock (_playingRequestsLock)
+                {
+                    PlayingRequests.Remove(tuple);
+                }
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        // 取消提醒时语音队列也要一起清掉；否则音效停了，SpeechService
+                        // 仍会把已经入队的语音继续念完（取消后还在朗读）。
+                        SpeechService.ClearSpeechQueue();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogWarning(ex, "取消提醒语音时发生错误");
+                    }
+                    try
+                    {
+                        await soundsCts.CancelAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        // 音效播放的取消回调由音频服务提供，抛异常不能连累下面的完成信号。
+                        Logger.LogWarning(ex, "取消提醒音效时发生错误");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "提醒会话收尾时发生错误");
+            }
+            finally
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    // 宿主靠这个信号把被打断的提醒重新入队。它必须在所有路径上完成：
+                    // 上面任何一步抛异常都会跳过它，结果就是这条提醒在没有报错的情况下
+                    // 既不再播放、也不通知等待方，等于凭空消失。
+                    cancellationCompletedSource.TrySetResult();
+                }
             }
         }
     }

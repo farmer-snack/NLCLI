@@ -1,0 +1,262 @@
+# ClassIsland 上游同步 · Action 变更记录
+（最新记录在最上方，越往下越旧）
+
+================================================================
+## 2026-11-13 20:31:55  同步 cd26ef3
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (cd26ef3)
+本次基线 : 9804dec0
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - (无)
+修改:
+  - (无)
+删除:
+  - (无)
+未变更:
+  - build_release.yml (Build)
+  - close_stale_issues.yml (Close inactive issues)
+  - issues_similarity_analysis.yml (Issues Similarity Analysis)
+  - qodana_code_quality.yml (Qodana)
+本次无 Action 变更
+
+本次同步的上游提交（6 个，全部列出，每条附改动文件数）:
+  - cd26ef36 refactor(ui): 将抽屉视图重构为一个独立的 IViewHost（7 个文件）
+  - eab81761 Merge remote-tracking branch 'origin/develop/v2/misha-alpha' into develop/v2/misha-alpha（2 个文件）
+  - 17fc9d31 feat(ui): 重新移植壁纸和屏幕取色功能（25 个文件）
+  - f35fa9b4 fix(app): 修复 macOS 托盘菜单初始化导致的启动停滞 (#2058)（2 个文件）
+  - 5395d52e feat(platform/android): 优化实时通知内容（2 个文件）
+  - a11fee53 feat(ui/settings): 将界面设置从主界面外观设置中拆分出来（14 个文件）
+冲突修正 : 无
+================================================================
+
+================================================================
+## 2026-11-08 21:34:00  同步 9804dec
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (9804dec)
+本次基线 : 186f5bfe
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - ClassIsland/Controls/NotificationEffects/StarFountainEffect.cs
+修改:
+  - ClassIsland/App.Services.xaml.cs（三方合并）
+  - ClassIsland/Controls/ActionSettingsControls/NotificationActionSettingsControl.axaml
+  - ClassIsland/Models/Actions/NotificationActionSettings.cs
+  - ClassIsland/Services/Automation/Actions/NotificationAction.cs
+  - ClassIsland/Views/SettingsWindowNew.axaml
+  - ClassIsland/Views/SettingsWindowNew.axaml.cs（三方合并）
+删除:
+  - (无)
+本次无 Action 变更
+本次同步的上游提交（3 个，全部列出，每条附改动文件数）:
+  - 6813faed feat(notification): 添加星星喷泉提醒特效（2 个文件）
+  - 87a77457 feat(ui/settings): 将应用设置的导航容器重构为 NavigationPage（2 个文件）
+  - 9804dec0 feat(r/actions/notification): 允许提醒行动覆盖提醒特效（3 个文件）
+冲突修正 : 本次 2 个定制文件三方合并均为干净合并，冲突 0 个，残留 0 个
+================================================================
+
+================================================================
+## 2026-11-08 16:59:37  同步 186f5bf
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (186f5bf)
+本次基线 : d62329d0
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - (无)
+修改:
+  - (无)
+删除:
+  - (无)
+未变更:
+  - build_release.yml (Build)
+  - close_stale_issues.yml (Close inactive issues)
+  - issues_similarity_analysis.yml (Issues Similarity Analysis)
+  - qodana_code_quality.yml (Qodana)
+本次无 Action 变更
+本次同步的上游提交（8 个，全部列出，每条附改动文件数）:
+  - 186f5bfe feat(notification): 实现注册自定义提醒特效，并添加彩带特效（19 个文件）
+  - 71968f4c feat(mainview): 为 MainView 引入自定义页面注册功能（17 个文件）
+  - ace219c8 fix(ui): 修复特定情况下过度滚动动画无法正确触发的问题（2 个文件）
+  - 780f5e2e feat(ui/settings): 实现移动端应用设置导航页（10 个文件）
+  - 81e5bb17 fix(platform/android/ui): 修复应用设置随机崩溃的问题（2 个文件）
+  - 1f3f5aef feat(ui): 添加下彩带效果（3 个文件）
+  - 59bcc6cd build: 关闭 android 发布裁剪（1 个文件）
+  - 04ec4004 feat(ui): 引入文本渲染对比性能基准测试（7 个文件）
+冲突修正 : 发生过 1 个文件，已修正 1 个，残留 0 个
+================================================================
+
+================================================================
+## 2026-11-06 21:10:29  同步 d62329d0
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (d62329d0)
+本次基线 : 329bf4b1
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - (无)
+修改:
+  - build_release.yml (Build)
+删除:
+  - (无)
+未变更:
+  - close_stale_issues.yml (Close inactive issues)
+  - issues_similarity_analysis.yml (Issues Similarity Analysis)
+  - qodana_code_quality.yml (Qodana)
+
+本次同步的上游提交（41 个，全部列出，每条附改动文件数）:
+  - d62329d0 ci: 为 pdcc 引入并行数和重试数的配置支持（1 个文件）
+  - af4f7889 ci: 升级 pdcc 到 1.0.1.2（1 个文件）
+  - 9359b040 feat(diagnostic): 将设备信息获取解耦（11 个文件）
+  - 52f48c7e release: 2.1.2.0 [skip ci]（2 个文件）
+  - 817f8d24 feat(diag):添加Android平台的系统信息获取 (Misha) (#1983)（6 个文件）
+  - d83d78de fix(r/speech/edgetts): 修复 EdgeTTS 无法朗读的问题（1 个文件）
+  - 18020c28 merge: Merge pull request #2049 from lrs2187/develop/v2/misha-alpha-improve（21 个文件）
+  - 2499230d ci: 将 PDCC 升级到 1.0.1.1（1 个文件）
+  - d422659d feat(ui): 实现过度滚动回弹效果，并为滚动到端点增加反馈（4 个文件）
+  - 72a1c778 chore: 引入 Acceptance（44 个文件）
+  - 761901e2 fix(ui/profile-editor): 修复编辑课程页复选框缺失 Disable 条件（1 个文件）
+  - c7ca7993 fix(mainwindow/editmode): 修复编辑模式抽屉有概率无法打开的问题（1 个文件）
+  - 7f205190 Merge branch 'develop/v2/misha-alpha' into develop/v2/misha-alpha-improve（18 个文件）
+  - 5f0e330c feat(r/settings/weather): 更换所有 XML 实体图标为 IconKind（1 个文件）
+  - e0b96986 feat(ui/icon): 给 FluentIcon(Source) 和 LucideIcon(Source) 引入 Icon 属性（5 个文件）
+  - 7fa3800d fix(ui/schedule-datagrid): 复选框添加额外显示守卫，补齐缺失 offset（2 个文件）
+  - a1ad571a fix(build): 移除 slnf 包含安卓项目（2 个文件）
+  - 93d56d58 fix(platform/android/ui): 尝试修复系统默认字体可能选到非中文字体的问题（2 个文件）
+  - f9295a5c fix(ui): 修复特定情况下的页面样式应用问题（1 个文件）
+  - e6626fe2 Merge branch 'refs/heads/develop/v2/misha-alpha' into develop/v2/misha-alpha-improve（89 个文件）
+  - 92e51507 feat(ui): 允许调整 Skia GPU 缓存，以缓解大图卡顿的问题（9 个文件）
+  - 8fd81000 perf(ui): 修复视图秘制内存泄露的问题（8 个文件）
+  - dbc49d43 fix(mainwindow/editmode): 修复编辑模式可能出现组件设置变成滚木的问题（2 个文件）
+  - 8e856b77 doc: 修改 Scopes 错误表述（1 个文件）
+  - f8cf0e78 feat(r/settings/weather): 简单优化天气页面，统一空气质量表述（3 个文件）
+  - 6396f831 feat(platform/android): 在 Android 平台上移除内置字体以降低包体大小和提升与系统界面的一致性（14 个文件）
+  - 88a1cbc6 fix(build): 修复两个 Solution Filter 缺失的可编译项目（2 个文件）
+  - 16b01764 feat(ui/profile-editor): 「编辑课程」页添加「启用课程？」复选框（1 个文件）
+  - 36a6d504 feat(ui/profile-editor): 周视图下允许在表格左侧编辑课程启用状态（3 个文件）
+  - 831d35fa feat(ui): 在安卓端添加自定义背景图像支持（7 个文件）
+  - 8e4bfaa1 feat(app): 引入blob系统（10 个文件）
+  - 3a33ad26 chore: 修改 android 调试浮窗图标（1 个文件）
+  - 148a4eae feat(platform/android): 添加渲染模式选择功能（5 个文件）
+  - 2167cf01 feat(platform/android): 为安卓引入调试浮窗（6 个文件）
+  - 5e249672 feat(ui/mainview): 为日程课程编辑器添加手势缩放功能和震动反馈（6 个文件）
+  - 4b25d5d4 feat(platform/android): 将 Android 版本运行时由 mono 切换为 CoreCLR（3 个文件）
+  - 6652398b fix(r/components/schedule): 修复图标缩放滑动条没有 tooltip 的问题（1 个文件）
+  - d97bff2a chore(build): 修改 launch.json 的 ci 目标框架（1 个文件）
+  - 0e93de7f fix(mainwindow): 修复编辑模式「重置视图」报错的问题（1 个文件）
+  - 58f698e5 feat(ui): 竖直抽屉实现使用手势进行控制（18 个文件）
+  - 56093f21 feat(ui): 在移动端以抽屉形式显示 ComboBox 内容（6 个文件）
+冲突修正 : 发生过 1 个文件，已修正 1 个，残留 0 个
+================================================================
+
+================================================================
+## 2026-10-24 07:25:45  同步 329bf4b1
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (329bf4b1)
+本次基线 : 41fc7035（上次同步点）
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - (无)
+修改:
+  - (无)
+删除:
+  - (无)
+未变更:
+  - build_release.yml
+  - close_stale_issues.yml
+  - issues_similarity_analysis.yml
+  - qodana_code_quality.yml
+
+本次同步的上游提交（1 个，全部列出，每条附改动文件数）:
+  - 329bf4b1 feat(mainview): 实现主页日程课表编辑功能（50 个文件）
+冲突修正 : 无
+================================================================
+
+================================================================
+## 2026-10-18 21:44:32  同步 41fc703
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (41fc703)
+本次基线 : fd83102
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - (无)
+修改:
+  - (无)
+删除:
+  - (无)
+未变更:
+  - build_release.yml (Build)
+  - close_stale_issues.yml (Close inactive issues)
+  - issues_similarity_analysis.yml (Issues Similarity Analysis)
+  - qodana_code_quality.yml (Qodana)
+
+本次同步的上游提交（5 个，全部列出）:
+  - 41fc7035 refactor(profile): 抽取临时课程操作到 ProfileService
+  - 97e109eb feat(profile): 日程课程支持禁用
+  - d9ea85d6 feat(profile): 课程支持临时覆盖另一个课程
+  - a06aa9b9 feat(profile): 支持在课程层级覆盖科目设置的上课地点 #339
+  - ca4eaf06 feat(ui): 为 VerticalDrawer 引入全高度模式和切换高度手势
+
+本次无 Action 变更
+================================================================
+
+================================================================
+## 2026-10-17 17:45:23  同步 fd83102
+上游目标 : ClassIsland/ClassIsland @ develop/v2/misha-alpha (fd83102)
+本次基线 : a8af81ba
+本地分支 : develop/v2/misha-alpha  →  本地提交见本次 commit
+
+新增:
+  - (无)
+修改:
+  - build_release.yml (Build)
+删除:
+  - (无)
+未变更:
+  - close_stale_issues.yml (Close inactive issues)
+  - issues_similarity_analysis.yml (Issues Similarity Analysis)
+  - qodana_code_quality.yml (Qodana)
+
+本次同步的上游提交（43 个，全部列出）:
+  - fd83102d feat(ui): 支持通过滑动消除界面 toast
+  - 9650fb0c feat(profile): 日程课表调课功能
+  - d8e5f012 feat(ui/profile-editor): 优化档案编辑器在日程模式和经典模式下的行为
+  - 35eae9d5 feat(ui/settings/realtime-notification): 为实时通知设置页面添加示意图
+  - 34b818be build: 升级 Avalonia 到 12.1.4
+  - 9a19d1f6 feat(platform/android): 优化安卓实时通知外观
+  - eba94a97 feat(profile): 允许在时间启用规则排除和附加特定日期
+  - addf7998 feat(ui): 引入日期多选控件
+  - b2ccd92c fix(platform/android/weather): 修复在 android 上因为天气预警图标为 http 未加密协议无法显示的问题
+  - aef9f88e feat(platform/android/location): 实现安卓端定位服务
+  - 63e8c05a feat(r/notification/class): 支持在上下壳提醒中选择显示上课地点、任课教师和持续时间
+  - 576a3615 perf(platform/android/ui): 修复提醒小图标过大导致卡死系统 UI 的问题
+  - 4b0bd44f feat(platform/android/toast): 为 Android 平台加入 Toast 支持
+  - de3cad97 fix(platform/android/ui): 修复 Android 上拖动无法拖动的问题
+  - c55dd954 feat(mainwindow): 引入 Android 主界面
+  - 723fc6e6 chore: 优化 AGENTS.md
+  - 530b2e3f fix(ui/mainwindow): 修复 Rectangles 主题在展示天气提醒时崩溃的问题
+  - 866dced7 feat(ui/mainwindow): 新增 Rectangles 主题
+  - b01ab5bd feat(r/components/schedule): 课表组件支持显示科目图标
+  - 00c387fe feat(mainview): 在主页显示一天的课表
+  - 9f22cc76 feat(ui/lessons): 新增竖直版课程控件
+  - 066dc49a feat(ui): 实现 AdaptiveNavigationView
+  - 08808615 refactor(schedule-week-control): 将获取当周课程的逻辑整合到 swc 控件内
+  - 6d4661c1 feat(ui/schedule-week-control): 日程课表视图窄屏幕适配
+  - bb4a320b feat(ui/profile-editor): 在日程课表编辑器中显示科目主题色和图标
+  - 07a43d64 fix(ui/profile-editor): 修复日程课程编辑器触屏不可用的问题
+  - 319f8363 feat(profile): 自动迁移科目扩展信息
+  - 9fc53712 perf: 修复各种流泄露的问题
+  - e341f187 feat(r/notifications/class): 在上课提醒和准备上课提醒中显示科目对应的图标 #85
+  - 856fc451 feat(profile): 为科目引入主题色、图标和地点字段 #1112 #85 #339
+  - b9e7fdeb feat(ui/profile-editor): 优化课程编辑器 UI
+  - 0cc2939d ci: 固定 .NET SDK 版本
+  - b61a0353 feat(notification): 为提醒行动添加自定义图标支持
+  - 4554c57b feat(ui): 添加图标选择器
+  - 83075546 feat(ui): 添加图片 IconSouce 对应的图标表达式
+  - 27f2655c feat(profile-editor): 添加日程课表编辑器
+  - 8a6dc18d feat(lessons): 增加获取某日课程安排的 api
+  - 7cb2f85e feat(mainwindow): 为主界面隐藏/显示添加动画
+  - 5beb6b62 fix(app): 修复在启用 CepCompat 的情况下导致应用无法在部分影子栈支持不完整的平台上运行的问题 #1979
+  - 5a051b38 feat(ui/profile-editor): 优化档案编辑器导入/导出课表 UX
+  - 09385f81 feat(profile): 实现日程式课表原型
+  - 50414605 fix(ui/profile-editor): 修复课表编辑表格可能意外挤压的问题 #1975
+  - 2d0b924c feat(ui): 长按显示 ToolTip
+================================================================

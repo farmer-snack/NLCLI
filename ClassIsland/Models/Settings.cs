@@ -34,6 +34,7 @@ public partial class Settings : ObservableRecipient, ILessonControlSettings, INo
     private bool _iscustomBackgroundColorEnabled = false;
     private Color _backgroundColor = Colors.Black;
     private bool _isMainWindowBackgroundMaterialEnabled;
+    private bool _isClassPlanEnabled = true;
     private MainWindowBackgroundMaterialType _mainWindowBackgroundMaterialType = MainWindowBackgroundMaterialType.Acrylic;
     private Color _primaryColor = Colors.DeepSkyBlue;
     private Color _secondaryColor = Colors.Aquamarine;
@@ -106,6 +107,12 @@ public partial class Settings : ObservableRecipient, ILessonControlSettings, INo
     private string _cityName = "北京 (北京, 中国)";
     private int _mainWindowFontWeight2 = (int)FontWeight.Medium;
     private int _taskBarIconClickBehavior = OperatingSystem.IsWindows() ? 0 : 4;
+    private bool _isTaskBarIconVisible = true;
+    private int _trayIconWakeGesture = 0;
+    private string _developmentUpdateBranch = "develop/v2/misha-alpha";
+    private bool _developmentPublishSelfContained = true;
+    private bool _developmentUpdatePreferMirror = false;
+    private bool _isNativeDependencyAutoRepairEnabled = true;
     private bool _showExtraInfoOnTimePoint = true;
     private int _extraInfoType = 0;
     private bool _isCountdownEnabled = true;
@@ -156,10 +163,11 @@ public partial class Settings : ObservableRecipient, ILessonControlSettings, INo
     private double _notificationEffectRenderingScale = 1.0;
     private bool _isNotificationEffectRenderingScaleAutoSet = false;
     private AllContributorsRc _contributorsCache = new();
-    private bool _allowNotificationSpeech = false;
+    private bool _allowNotificationSpeech = true;
     private bool _allowNotificationEffect = true;
-    private bool _allowNotificationSound = false;
+    private bool _allowNotificationSound = true;
     private bool _allowNotificationTopmost = true;
+    private bool _hasMigratedNotificationAudioSettings = false;
     private string _updateArtifactHash = "";
     private ObservableCollection<string> _excludedWeatherAlerts = new();
     private string _currentComponentConfig = "Default";
@@ -585,6 +593,97 @@ public partial class Settings : ObservableRecipient, ILessonControlSettings, INo
         }
     }
 
+    /// <summary>
+    /// 是否显示任务栏（托盘）图标。关闭后可通过在屏幕上画爱心恢复。
+    /// </summary>
+    [SettingsInfo("显示托盘图标", "\uE5C1", order: 3)]
+    public bool IsTaskBarIconVisible
+    {
+        get => _isTaskBarIconVisible;
+        set
+        {
+            if (value == _isTaskBarIconVisible) return;
+            _isTaskBarIconVisible = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 托盘图标隐藏后，用哪种手势临时唤出。
+    /// 0=爱心，1=大写 W，2=大写 S。
+    /// </summary>
+    public int TrayIconWakeGesture
+    {
+        get => _trayIconWakeGesture;
+        set
+        {
+            if (value == _trayIconWakeGesture) return;
+            _trayIconWakeGesture = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 「拉取更新并编译运行」使用的分支。留空时使用默认分支。
+    /// </summary>
+    public string DevelopmentUpdateBranch
+    {
+        get => _developmentUpdateBranch;
+        set
+        {
+            value ??= "develop/v2/misha-alpha";
+            if (value == _developmentUpdateBranch) return;
+            _developmentUpdateBranch = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 「打包编译产物」是否生成自包含（self-contained）包。默认开启。
+    /// 关闭时打包为依赖本机已安装 .NET 运行时的框架依赖包。
+    /// </summary>
+    public bool DevelopmentPublishSelfContained
+    {
+        get => _developmentPublishSelfContained;
+        set
+        {
+            if (value == _developmentPublishSelfContained) return;
+            _developmentPublishSelfContained = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 「拉取更新并编译」/「打包编译产物」是否启用网络加速（优先镜像）。
+    /// 勾选后跳过官方直连、先依次尝试加速镜像，镜像全部失败再回退直连；
+    /// 不勾选则维持原来的直连优先（直连重试若干次后再走镜像）。默认关闭。
+    /// </summary>
+    public bool DevelopmentUpdatePreferMirror
+    {
+        get => _developmentUpdatePreferMirror;
+        set
+        {
+            if (value == _developmentUpdatePreferMirror) return;
+            _developmentUpdatePreferMirror = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 是否在启动时自动检查原生库依赖，并在缺失时自动下载安装。
+    /// </summary>
+    [SettingsInfo("自动修复原生库依赖", "\uE897", order: 4)]
+    public bool IsNativeDependencyAutoRepairEnabled
+    {
+        get => _isNativeDependencyAutoRepairEnabled;
+        set
+        {
+            if (value == _isNativeDependencyAutoRepairEnabled) return;
+            _isNativeDependencyAutoRepairEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
     public bool ShowExtraInfoOnTimePoint
     {
         get => _showExtraInfoOnTimePoint;
@@ -746,6 +845,20 @@ public partial class Settings : ObservableRecipient, ILessonControlSettings, INo
         {
             if (value == _isExactTimeEnabled) return;
             _isExactTimeEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 是否加载课表。持久化到配置文件，重启应用后保持上次的选择。
+    /// </summary>
+    public bool IsClassPlanEnabled
+    {
+        get => _isClassPlanEnabled;
+        set
+        {
+            if (value == _isClassPlanEnabled) return;
+            _isClassPlanEnabled = value;
             OnPropertyChanged();
         }
     }
@@ -1669,6 +1782,22 @@ public partial class Settings : ObservableRecipient, ILessonControlSettings, INo
         {
             if (value == _allowNotificationTopmost) return;
             _allowNotificationTopmost = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// 是否已经完成「提醒语音/音效总开关」的一次性迁移。
+    /// 旧版本中 <see cref="AllowNotificationSpeech"/> 和 <see cref="AllowNotificationSound"/> 默认关闭，
+    /// 导致用户在提醒提供方里开启了语音/音效却完全听不到声音。
+    /// </summary>
+    public bool HasMigratedNotificationAudioSettings
+    {
+        get => _hasMigratedNotificationAudioSettings;
+        set
+        {
+            if (value == _hasMigratedNotificationAudioSettings) return;
+            _hasMigratedNotificationAudioSettings = value;
             OnPropertyChanged();
         }
     }
