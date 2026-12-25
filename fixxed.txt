@@ -649,6 +649,21 @@ ViewModels/SettingsPages/WeatherDetailSettingsViewModel.cs）
   App.axaml.cs（PostStartup 续跑钩子）、ConfigDebugSettingsViewModel.cs、ConfigDebugSettingsPage.axaml(.cs)。
   编译 0 Error，状态机闭环已离线核验。
 
+配置快照备份与还原（2026-12-25）
+- 变量调试页「说明与调试入口」再增「配置快照备份与还原」折叠区：备注框、创建/刷新/打开目录、
+  快照列表、还原选中/删除选中。
+- 新增 Services/ConfigSnapshotService.cs（单例）：把 Settings.json、Config（排除快照目录自身，
+  防止递归打包越滚越大）、Profiles、Config/Management 与 Plugins 下的 .disabled/.uninstall 标记
+  打包成 Config/ConfigSnapshots/snapshot-时间戳.zip（data/ 前缀 + snapshot-info.txt 存时间/备注/文件数）。
+- 还原安全：先校验 zip 完整性并解压到临时目录（任一条目损坏即整体失败、不动现有配置）；
+  还原前自动为当前配置留一份 -auto 备份（最多保留 20 份）；逐文件原子写覆盖；
+  路径穿越双重校验（目标落在 AppRootFolderPath 内、解压落在临时目录内）；
+  还原成功后必须重启应用——否则 SettingsService 的 400ms 防抖保存会把内存旧配置写回磁盘覆盖还原结果。
+- 验证：编译 0 Error；离线实跑创建→列出→还原往返（ALL_PASS），确认 5 类文件纳入、零递归、
+  插件标记与托管配置在内、无 info 的散装 zip 被忽略、路径穿越校验正常。
+- 涉及：Services/ConfigSnapshotService.cs（新增）、App.Services.xaml.cs、ConfigDebugSettingsViewModel.cs、
+  ConfigDebugSettingsPage.axaml(.cs)。
+
 ================================================
 [长期] 托盘图标开关与爱心手势
 ================================================

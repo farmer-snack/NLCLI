@@ -137,6 +137,31 @@ public partial class ConfigDebugSettingsPage : SettingsPageBase
         await ViewModel.RunSelfCheckAsync();
     }
 
+    private async void ButtonCreateSnapshot_OnClick(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.CreateSnapshotAsync();
+    }
+
+    private void ButtonRefreshSnapshots_OnClick(object? sender, RoutedEventArgs e)
+    {
+        ViewModel.RefreshSnapshots();
+    }
+
+    private void ButtonOpenSnapshotDirectory_OnClick(object? sender, RoutedEventArgs e)
+    {
+        ViewModel.OpenSnapshotDirectory();
+    }
+
+    private async void ButtonRestoreSnapshot_OnClick(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.RestoreSelectedSnapshotAsync();
+    }
+
+    private void ButtonDeleteSnapshot_OnClick(object? sender, RoutedEventArgs e)
+    {
+        ViewModel.DeleteSelectedSnapshot();
+    }
+
     /// <summary>
     /// 打开 fixxed.txt 的 GitHub 主源或 jsDelivr CDN 备用源。
     /// </summary>

@@ -81,6 +81,7 @@ public partial class App
         services.AddSingleton<OpenMeteoCacheService>();
         services.AddSingleton<OpenMeteoQuotaService>();
         services.AddSingleton<FeedbackCollectionService>();
+        services.AddSingleton<ConfigSnapshotService>();
         services.AddSingleton<FileFolderService>();
         services.AddSingleton<IAttachedSettingsHostService, AttachedSettingsHostService>();
         services.AddSingleton<IProfileService, ProfileService>();

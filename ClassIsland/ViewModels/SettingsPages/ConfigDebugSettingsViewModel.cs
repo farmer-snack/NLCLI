@@ -43,6 +43,7 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
 
     private readonly SettingsService _settingsService;
     private readonly FeedbackCollectionService _feedbackCollectionService;
+    private readonly ConfigSnapshotService _configSnapshotService;
     private readonly ILogger<ConfigDebugSettingsViewModel> _logger;
     private readonly List<ConfigVariableItem> _allVariables = [];
     private readonly Dictionary<string, ConfigVariableItem> _variablesByName = new(StringComparer.Ordinal);
@@ -62,7 +63,8 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
         ILogger<ConfigDebugSettingsViewModel> logger,
         DevelopmentUpdateService developmentUpdateService,
         NativeDependencyService nativeDependencyService,
-        FeedbackCollectionService feedbackCollectionService)
+        FeedbackCollectionService feedbackCollectionService,
+        ConfigSnapshotService configSnapshotService)
     {
         _settingsService = settingsService;
         _logger = logger;
@@ -71,6 +73,9 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
         _feedbackCollectionService = feedbackCollectionService;
         _feedbackCollectionService.StateChanged += OnFeedbackStateChanged;
         FeedbackStatus = feedbackCollectionService.Status;
+        _configSnapshotService = configSnapshotService;
+        _configSnapshotService.StateChanged += OnSnapshotStateChanged;
+        RefreshSnapshots();
 
         // 页面切换后 ViewModel 会重建，从服务里恢复当前状态。
         DevelopmentUpdateStatus = developmentUpdateService.LastMessage;
@@ -269,6 +274,87 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
             IsSelfCheckRunning = false;
         }
     }
+
+    // ===== fork 定制：配置快照备份与还原 =====
+
+    [ObservableProperty]
+    private string _snapshotNote = "";
+
+    [ObservableProperty]
+    private string _snapshotStatus = "尚未开始。";
+
+    [ObservableProperty]
+    private bool _isSnapshotBusy;
+
+    [ObservableProperty]
+    private IReadOnlyList<ConfigSnapshotService.SnapshotInfo> _snapshots =
+        Array.Empty<ConfigSnapshotService.SnapshotInfo>();
+
+    [ObservableProperty]
+    private ConfigSnapshotService.SnapshotInfo? _selectedSnapshot;
+
+    private void OnSnapshotStateChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            SnapshotStatus = _configSnapshotService.Status;
+            IsSnapshotBusy = _configSnapshotService.IsBusy;
+            RefreshSnapshots();
+        });
+    }
+
+    public void RefreshSnapshots()
+    {
+        Snapshots = _configSnapshotService.GetSnapshots();
+        if (SelectedSnapshot != null && !Snapshots.Any(x => x.FileName == SelectedSnapshot.FileName))
+        {
+            SelectedSnapshot = null;
+        }
+    }
+
+    public async Task CreateSnapshotAsync()
+    {
+        if (IsSnapshotBusy) return;
+        try
+        {
+            await _configSnapshotService.CreateSnapshotAsync(SnapshotNote, CancellationToken.None);
+            SnapshotNote = "";
+        }
+        catch (Exception ex)
+        {
+            SnapshotStatus = $"创建快照失败：{ex.Message}";
+        }
+        finally
+        {
+            RefreshSnapshots();
+        }
+    }
+
+    public async Task RestoreSelectedSnapshotAsync()
+    {
+        if (IsSnapshotBusy || SelectedSnapshot == null) return;
+        try
+        {
+            await _configSnapshotService.RestoreSnapshotAsync(SelectedSnapshot.FileName, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            SnapshotStatus = $"还原失败：{ex.Message}";
+        }
+        finally
+        {
+            RefreshSnapshots();
+        }
+    }
+
+    public void DeleteSelectedSnapshot()
+    {
+        if (IsSnapshotBusy || SelectedSnapshot == null) return;
+        _configSnapshotService.DeleteSnapshot(SelectedSnapshot.FileName);
+        RefreshSnapshots();
+    }
+
+    public void OpenSnapshotDirectory() => _configSnapshotService.OpenSnapshotDirectory();
 
     public Settings DefaultSettings => _defaultSettings;
 

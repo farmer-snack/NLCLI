@@ -219,6 +219,55 @@
                                 </StackPanel>
                             </controls3:FASettingsExpanderItem>
                         </controls3:FASettingsExpander>
+
+                        <!-- 配置快照备份与还原 -->
+                        <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE72E;}"
+                                                      Header="配置快照备份与还原"
+                                                      Description="把 Settings.json、Config、Profiles、Management 与插件启用状态打包成时间戳快照；还原前会自动为当前配置留一份备份，还原成功后自动重启应用以加载配置。适合在调试变量或大改设置前留底。">
+                            <controls3:FASettingsExpanderItem>
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="备份当前全部配置；还原会先自动备份现状，再覆盖配置文件并重启应用。快照存放在 Config/ConfigSnapshots。"
+                                               Classes="l-instructive" FontSize="12" Opacity="0.75"
+                                               TextWrapping="Wrap" />
+                                    <TextBox Watermark="快照备注（可选，例如「改主题前」）…"
+                                             Text="{Binding ViewModel.SnapshotNote, Mode=TwoWay}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="创建快照"
+                                                Classes="accent"
+                                                Click="ButtonCreateSnapshot_OnClick"
+                                                IsEnabled="{Binding !ViewModel.IsSnapshotBusy}" />
+                                        <Button Content="刷新列表"
+                                                Click="ButtonRefreshSnapshots_OnClick" />
+                                        <Button Content="打开快照目录"
+                                                Click="ButtonOpenSnapshotDirectory_OnClick" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ViewModel.SnapshotStatus}"
+                                               FontSize="12" TextWrapping="Wrap" />
+                                    <ListBox ItemsSource="{Binding ViewModel.Snapshots}"
+                                             SelectedItem="{Binding ViewModel.SelectedSnapshot, Mode=TwoWay}"
+                                             MaxHeight="180">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{Binding DisplayName}" FontSize="12" />
+                                                    <TextBlock Text="{Binding SummaryText}" FontSize="10" Opacity="0.6" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="还原选中快照"
+                                                Classes="accent"
+                                                Click="ButtonRestoreSnapshot_OnClick"
+                                                IsEnabled="{Binding ViewModel.SelectedSnapshot, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                ToolTip.Tip="还原前会自动备份当前配置，还原成功后自动重启应用。" />
+                                        <Button Content="删除选中快照"
+                                                Click="ButtonDeleteSnapshot_OnClick"
+                                                IsEnabled="{Binding ViewModel.SelectedSnapshot, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </controls3:FASettingsExpanderItem>
+                        </controls3:FASettingsExpander>
                     </StackPanel>
                 </controls3:FASettingsExpanderItem>
             </controls3:FASettingsExpander>
