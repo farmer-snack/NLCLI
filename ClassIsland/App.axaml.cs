@@ -1159,6 +1159,23 @@ public partial class App : AppBase, IAppHost
         }
         _isStartedCompleted = true;
         AppBase.CurrentLifetime = ClassIsland.Core.Enums.ApplicationLifetime.Running;
+        // fork 定制：若上次「问题反馈收集」停在需要重启续跑的阶段，启动完成后自动继续。
+        // 延迟一拍让主窗口完成首次渲染，再开始截图，避免截到未就绪的画面。
+        if (IAppHost.TryGetService<FeedbackCollectionService>() is { HasPendingSession: true } feedbackService)
+        {
+            Dispatcher.UIThread.Post(async () =>
+            {
+                await Task.Delay(1200);
+                try
+                {
+                    await feedbackService.ResumePendingSessionAsync();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "反馈收集启动续跑失败。");
+                }
+            });
+        }
         if (ApplicationCommand.ImportComplete)
         {
             var dtWindow = new DataTransferWindow()

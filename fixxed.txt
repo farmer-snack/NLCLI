@@ -623,6 +623,32 @@ ViewModels/SettingsPages/WeatherDetailSettingsViewModel.cs）
   → 改为 AddSingleton，并用页面 OnLoaded/OnUnloaded 成对订阅/退订 ViewModel.PropertyChanged，
   页面缓存复用也不会重复订阅；状态、取消令牌、日志跨窗口关闭/重开保持同一份。
 
+问题反馈收集与自检修复（2026-12-25）
+- 变量调试页「说明与调试入口」新增「问题反馈与自检」折叠区：诉求文本框、开始收集/取消/清理残留/
+  自检并修复按钮、状态与引导链接。
+- 反馈收集是跨两次重启的向导状态机（新增 Services/FeedbackCollectionService.cs，单例）：
+  ① 记录原始设置与插件启用状态，最小化前台所有可见窗口（保留主窗口，其余含设置窗口全部最小化），
+     截屏 01；若「禁止截屏 / 屏幕录制模式」开着，临时关掉并显式刷新窗口特征后截屏 02；
+  ② 关闭 HideOnClass/Fullscreen/MaxWindow、进入编辑模式显示所有行与组件，截屏 03 后恢复；
+  ③ 启用全部插件并重启 → 重启后截屏 04；
+  ④ 禁用全部插件并重启 → 重启后截屏 05，并恢复原始设置与插件启用状态；
+  ⑤ 把 5 张截图 + config/*.json + Settings.json + plugins.txt（插件清单/版本）+ feedback.txt（诉求）
+     打包成时间戳命名的 zip，PUT 上传 Filebin（bin=classisland-feedback），给出链接并引导
+     farmer-snack.github.io 提交更多信息。
+- 跨重启靠 Config/FeedbackSession.json 断点落盘（原子写），阶段 Enum：
+  PrepareAndBaseline→ShowAllAndCapture→EnablePluginsAndRestart→AfterEnablePluginsCapture→
+  DisablePluginsAndRestart→AfterDisablePluginsCapture→PackageAndUpload→Completed；
+  App.PostStartup 检测 HasPendingSession 后延迟 1.2 秒调用 ResumePendingSessionAsync 续跑。
+- 两个关键点（验证过）：改 IsWindowCaptureBlockingEnabled 不会自动触发 MainWindow.UpdateWindowFeatures()，
+  必须显式调用 PlatformServices.WindowPlatformService.SetWindowFeature(Private/ToolWindow) 才能真正解除
+  WDA_EXCLUDEFROMCAPTURE，否则「关掉禁止截屏再截图」截不到主窗口；最小化窗口要按主窗口 hwnd 排除，
+  不能按自身进程 PID 排除，否则设置窗口会挡在截图中央。
+- 自检并修复（RunSelfCheckAsync）：检查/重建关键目录、从 Settings.json.bak 恢复损坏配置、
+  清理残留反馈会话并恢复现场、调用 NativeDependencyService.EnsureAsync 修复原生库依赖。
+- 涉及：Services/FeedbackCollectionService.cs（新增）、App.Services.xaml.cs（DI 单例）、
+  App.axaml.cs（PostStartup 续跑钩子）、ConfigDebugSettingsViewModel.cs、ConfigDebugSettingsPage.axaml(.cs)。
+  编译 0 Error，状态机闭环已离线核验。
+
 ================================================
 [长期] 托盘图标开关与爱心手势
 ================================================

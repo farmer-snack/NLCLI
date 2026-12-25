@@ -42,6 +42,7 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
     private const int VariableRenderBatchSize = 40;
 
     private readonly SettingsService _settingsService;
+    private readonly FeedbackCollectionService _feedbackCollectionService;
     private readonly ILogger<ConfigDebugSettingsViewModel> _logger;
     private readonly List<ConfigVariableItem> _allVariables = [];
     private readonly Dictionary<string, ConfigVariableItem> _variablesByName = new(StringComparer.Ordinal);
@@ -60,12 +61,16 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
     public ConfigDebugSettingsViewModel(SettingsService settingsService,
         ILogger<ConfigDebugSettingsViewModel> logger,
         DevelopmentUpdateService developmentUpdateService,
-        NativeDependencyService nativeDependencyService)
+        NativeDependencyService nativeDependencyService,
+        FeedbackCollectionService feedbackCollectionService)
     {
         _settingsService = settingsService;
         _logger = logger;
         DevelopmentUpdateService = developmentUpdateService;
         NativeDependencyService = nativeDependencyService;
+        _feedbackCollectionService = feedbackCollectionService;
+        _feedbackCollectionService.StateChanged += OnFeedbackStateChanged;
+        FeedbackStatus = feedbackCollectionService.Status;
 
         // 页面切换后 ViewModel 会重建，从服务里恢复当前状态。
         DevelopmentUpdateStatus = developmentUpdateService.LastMessage;
@@ -159,6 +164,111 @@ public partial class ConfigDebugSettingsViewModel : ObservableObject, IDisposabl
 
     [ObservableProperty]
     private bool _isRemoteBranchesLoading;
+
+    // ===== fork 定制：问题反馈收集与自检修复 =====
+
+    [ObservableProperty]
+    private string _feedbackNote = "";
+
+    [ObservableProperty]
+    private string _feedbackStatus = "尚未开始。";
+
+    [ObservableProperty]
+    private string _feedbackResultUrl = "";
+
+    [ObservableProperty]
+    private string _feedbackZipPath = "";
+
+    [ObservableProperty]
+    private bool _isFeedbackRunning;
+
+    [ObservableProperty]
+    private bool _isSelfCheckRunning;
+
+    [ObservableProperty]
+    private string _selfCheckReport = "";
+
+    public bool IsFeedbackBusy => IsFeedbackRunning || IsSelfCheckRunning;
+
+    partial void OnIsFeedbackRunningChanged(bool value) => OnPropertyChanged(nameof(IsFeedbackBusy));
+
+    partial void OnIsSelfCheckRunningChanged(bool value) => OnPropertyChanged(nameof(IsFeedbackBusy));
+
+    private void OnFeedbackStateChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            FeedbackStatus = _feedbackCollectionService.Status;
+            IsFeedbackRunning = _feedbackCollectionService.IsRunning;
+            var result = _feedbackCollectionService.LastResult;
+            if (result != null)
+            {
+                FeedbackResultUrl = result.UploadUrl ?? "";
+                FeedbackZipPath = result.ZipPath;
+            }
+        });
+    }
+
+    public async Task StartFeedbackAsync()
+    {
+        if (IsFeedbackBusy)
+        {
+            return;
+        }
+        IsFeedbackRunning = true;
+        FeedbackResultUrl = "";
+        FeedbackZipPath = "";
+        try
+        {
+            await _feedbackCollectionService.StartAsync(FeedbackNote, CancellationToken.None);
+        }
+        finally
+        {
+            IsFeedbackRunning = false;
+            FeedbackStatus = _feedbackCollectionService.Status;
+        }
+    }
+
+    public void CancelFeedback() => _feedbackCollectionService.Cancel();
+
+    public async Task ResetFeedbackAsync()
+    {
+        if (IsFeedbackBusy) return;
+        await _feedbackCollectionService.ResetAsync();
+        FeedbackResultUrl = "";
+        FeedbackZipPath = "";
+    }
+
+    public async Task RunSelfCheckAsync()
+    {
+        if (IsFeedbackBusy)
+        {
+            return;
+        }
+        IsSelfCheckRunning = true;
+        SelfCheckReport = "正在自检并修复…";
+        try
+        {
+            var report = await _feedbackCollectionService.RunSelfCheckAsync(CancellationToken.None);
+            var sb = new StringBuilder();
+            sb.AppendLine($"发现 {report.Issues.Count} 项，已处理 {report.FixedItems.Count} 项：");
+            foreach (var issue in report.Issues) sb.AppendLine($"  · 问题：{issue}");
+            foreach (var fix in report.FixedItems) sb.AppendLine($"  · 修复：{fix}");
+            if (report.Issues.Count == 0 && report.FixedItems.Count == 0)
+            {
+                sb.AppendLine("  未发现需要处理的问题。");
+            }
+            SelfCheckReport = sb.ToString();
+        }
+        catch (Exception ex)
+        {
+            SelfCheckReport = $"自检失败：{ex.Message}";
+        }
+        finally
+        {
+            IsSelfCheckRunning = false;
+        }
+    }
 
     public Settings DefaultSettings => _defaultSettings;
 

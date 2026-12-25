@@ -80,6 +80,7 @@ public partial class App
         services.AddSingleton<IWeatherService, WeatherService>();
         services.AddSingleton<OpenMeteoCacheService>();
         services.AddSingleton<OpenMeteoQuotaService>();
+        services.AddSingleton<FeedbackCollectionService>();
         services.AddSingleton<FileFolderService>();
         services.AddSingleton<IAttachedSettingsHostService, AttachedSettingsHostService>();
         services.AddSingleton<IProfileService, ProfileService>();

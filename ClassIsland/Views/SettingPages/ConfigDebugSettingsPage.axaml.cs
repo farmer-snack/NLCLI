@@ -117,6 +117,26 @@ public partial class ConfigDebugSettingsPage : SettingsPageBase
         RequestRestart();
     }
 
+    private async void ButtonStartFeedback_OnClick(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.StartFeedbackAsync();
+    }
+
+    private void ButtonCancelFeedback_OnClick(object? sender, RoutedEventArgs e)
+    {
+        ViewModel.CancelFeedback();
+    }
+
+    private async void ButtonResetFeedback_OnClick(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.ResetFeedbackAsync();
+    }
+
+    private async void ButtonSelfCheck_OnClick(object? sender, RoutedEventArgs e)
+    {
+        await ViewModel.RunSelfCheckAsync();
+    }
+
     /// <summary>
     /// 打开 fixxed.txt 的 GitHub 主源或 jsDelivr CDN 备用源。
     /// </summary>
