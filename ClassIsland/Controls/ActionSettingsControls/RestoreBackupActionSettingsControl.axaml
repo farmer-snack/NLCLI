@@ -1,0 +1,27 @@
+<ci:ActionSettingsControlBase x:Class="ClassIsland.Controls.ActionSettingsControls.RestoreBackupActionSettingsControl"
+                              x:TypeArguments="actionSettings:RestoreBackupActionSettings"
+                              xmlns="https://github.com/avaloniaui"
+                              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                              xmlns:local="clr-namespace:ClassIsland.Controls.ActionSettingsControls"
+                              xmlns:ci="http://classisland.tech/schemas/xaml/core"
+                              xmlns:actionSettings="clr-namespace:ClassIsland.Models.Actions"
+                              mc:Ignorable="d"
+                              d:DesignHeight="450" d:DesignWidth="800">
+    <StackPanel Spacing="8"
+                DataContext="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType=local:RestoreBackupActionSettingsControl}}">
+        <ComboBox SelectedIndex="{Binding Settings.SelectionMode}"
+                  HorizontalAlignment="Stretch">
+            <ComboBoxItem Content="还原最近一次备份" />
+            <ComboBoxItem Content="按名称指定备份" />
+        </ComboBox>
+        <TextBox Watermark="备份文件名（含 .zip，可在「存储」页查看现有备份）…"
+                 Text="{Binding Settings.BackupName}"
+                 IsVisible="{Binding Settings.IsBackupNameVisible}" />
+        <CheckBox Content="还原前清空现有配置（完全恢复）"
+                  IsChecked="{Binding Settings.CleanBeforeRestore}" />
+        <CheckBox Content="还原后自动重启应用以加载配置"
+                  IsChecked="{Binding Settings.RestartAfterRestore}" />
+    </StackPanel>
+</ci:ActionSettingsControlBase>

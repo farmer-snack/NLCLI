@@ -1,0 +1,175 @@
+<controls:SettingsPageBase x:Class="ClassIsland.Views.SettingPages.NlcliToolboxSettingsPage"
+      xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:local="clr-namespace:ClassIsland.Views.SettingPages"
+      xmlns:controls="clr-namespace:ClassIsland.Core.Abstractions.Controls;assembly=ClassIsland.Core"
+      xmlns:controls1="clr-namespace:ClassIsland.Core.Controls;assembly=ClassIsland.Core"
+      xmlns:controls3="using:FluentAvalonia.UI.Controls"
+      xmlns:ci="http://classisland.tech/schemas/xaml/core"
+      mc:Ignorable="d"
+      d:DesignHeight="700" d:DesignWidth="900"
+      d:DataContext="{d:DesignInstance local:NlcliToolboxSettingsPage}"
+      Loaded="NlcliToolboxSettingsPage_OnLoaded"
+      Unloaded="NlcliToolboxSettingsPage_OnUnloaded">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Classes="settings-container animated-intro" Spacing="12" Margin="0 0 0 24">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <controls1:IconText Glyph="&#xE943;" Text="NLCLI 工具箱" VerticalAlignment="Center" />
+                <Border Background="#1A4C8BF5" CornerRadius="4" Padding="7 2" VerticalAlignment="Center">
+                    <TextBlock Text="farmer-snack/NLCLI 专属" FontSize="11" Opacity="0.85" />
+                </Border>
+            </StackPanel>
+            <TextBlock Text="更新编译、原生库修复、问题反馈与诊断、配置自检等 fork 维护工具集中在这里。改动记录与反馈入口见「关于 NLCLI」。"
+                       Classes="l-instructive" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+
+            <!-- 拉取更新并编译运行 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE895;}"
+                                          Header="拉取更新并编译运行"
+                                          Description="从当前 Git 仓库拉取最新提交，自动补齐子模块、安装缺失的 Git 与 .NET SDK。「开始更新并编译」会编译后重启到新版本；「打包编译产物」直接调用 dotnet publish（参数同仓库 build-publish.bat，可选自包含/非自包含），先清理旧 out 目录、打包后删除 .pdb 并生成 out.zip 压缩包。可勾选「网络加速」优先走镜像。仅在从源码目录运行时可用。">
+                <controls3:FASettingsExpanderItem>
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                            <ComboBox Grid.Column="0"
+                                      ItemsSource="{Binding ViewModel.RemoteBranches}"
+                                      SelectedItem="{Binding ViewModel.SettingsService.Settings.DevelopmentUpdateBranch, Mode=TwoWay}"
+                                      IsEditable="True"
+                                      HorizontalAlignment="Stretch"
+                                      ToolTip.Tip="分支列表从仓库自动探测；也可手动输入任意分支名。" />
+                            <Button Grid.Column="1"
+                                    Content="刷新分支"
+                                    Click="ButtonRefreshRemoteBranches_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsRemoteBranchesLoading}"
+                                    ToolTip.Tip="重新从远程仓库探测可用分支" />
+                            <Button Grid.Column="2"
+                                    Content="开始更新并编译"
+                                    Classes="accent"
+                                    Click="ButtonDevelopmentUpdate_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsAnyBuildRunning}" />
+                            <Button Grid.Column="3"
+                                    Content="打包编译产物"
+                                    Click="ButtonPublish_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsAnyBuildRunning}"
+                                    ToolTip.Tip="按仓库 build-publish.bat 的参数调用 dotnet publish：先删除旧 out 目录、打包后清理 .pdb，最后生成并打开 out.zip。" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <CheckBox Content="打包为自包含（含 .NET 运行时，体积较大）"
+                                      IsChecked="{Binding ViewModel.SettingsService.Settings.DevelopmentPublishSelfContained, Mode=TwoWay}"
+                                      ToolTip.Tip="勾选：self-contained，产物自带运行时可独立运行（默认）；取消：依赖目标机器已安装 .NET 运行时。" />
+                            <CheckBox Content="网络加速（优先镜像）"
+                                      IsChecked="{Binding ViewModel.SettingsService.Settings.DevelopmentUpdatePreferMirror, Mode=TwoWay}"
+                                      ToolTip.Tip="勾选后跳过官方直连、先依次尝试加速镜像；镜像全部失败再回退直连。不勾选则维持直连优先。" />
+                            <Button Content="取消"
+                                    Click="ButtonCancelDevelopmentUpdate_OnClick"
+                                    IsEnabled="{Binding ViewModel.IsAnyBuildRunning}" />
+                        </StackPanel>
+                        <ProgressBar IsIndeterminate="True"
+                                     IsVisible="{Binding ViewModel.IsAnyBuildRunning}" />
+                        <TextBlock Text="{Binding ViewModel.DevelopmentUpdateStatus}"
+                                   FontSize="12" TextWrapping="Wrap" />
+                        <TextBox x:Name="DevelopmentUpdateLogBox"
+                                 Text="{Binding ViewModel.DevelopmentUpdateLog}"
+                                 IsReadOnly="True"
+                                 AcceptsReturn="True"
+                                 TextWrapping="NoWrap"
+                                 Height="180"
+                                 FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"
+                                 IsVisible="{Binding ViewModel.HasDevelopmentUpdateLog}" />
+                    </StackPanel>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+
+            <!-- 原生库依赖检查 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE897;}"
+                                          Header="原生库依赖检查"
+                                          Description="扫描 runtimes 目录下的原生库，检查它们依赖的系统运行库是否齐全。缺失的 VC++ 运行库会自动从微软下载安装，缺失的 NuGet 原生库会自动从 nuget.org 还原。">
+                <controls3:FASettingsExpanderItem>
+                    <StackPanel Spacing="8">
+                        <ToggleSwitch IsChecked="{Binding ViewModel.SettingsService.Settings.IsNativeDependencyAutoRepairEnabled, Mode=TwoWay}"
+                                      OnContent="启动时自动检查并修复"
+                                      OffContent="启动时自动检查并修复"
+                                      ToolTip.Tip="关闭后启动时不再检查，仍可在这里手动检查和修复" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="立即检查"
+                                    Click="ButtonCheckNativeDependencies_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsNativeDependencyBusy}" />
+                            <Button Content="自动修复"
+                                    Classes="accent"
+                                    Click="ButtonRepairNativeDependencies_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsNativeDependencyBusy}" />
+                            <Button Content="打开 runtimes 目录"
+                                    Click="ButtonOpenRuntimesDirectory_OnClick" />
+                        </StackPanel>
+                        <ProgressBar IsIndeterminate="True"
+                                     IsVisible="{Binding ViewModel.IsNativeDependencyBusy}" />
+                        <TextBlock Text="{Binding ViewModel.NativeDependencyStatus}"
+                                   FontSize="12" TextWrapping="Wrap" />
+                        <ScrollViewer MaxHeight="200"
+                                      VerticalScrollBarVisibility="Auto"
+                                      IsVisible="{Binding ViewModel.HasNativeDependencyIssues}">
+                            <ItemsControl ItemsSource="{Binding ViewModel.NativeDependencyIssues}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#14FF6B6B" CornerRadius="4" Padding="8 4" Margin="0 2">
+                                            <TextBlock Text="{Binding Description}"
+                                                       FontSize="12" TextWrapping="Wrap" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+
+            <!-- 问题反馈收集与自检修复 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE939;}"
+                                          Header="问题反馈与自检"
+                                          Description="一键收集截图、设置与插件信息打包上传 Filebin（bin：classisland-feedback），并引导到 farmer-snack.github.io 提交更多信息；也可自检并自动修复常见配置与依赖问题。">
+                <controls3:FASettingsExpanderItem>
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="填写你的诉求（可选），会一并写进反馈包。开始后会依次最小化前台窗口、临时关闭禁止截屏、显示所有行与组件、分别在全插件与无插件状态下重启截图，最后打包上传；过程会自动恢复你的原有设置与插件状态。"
+                                   Classes="l-instructive" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                        <TextBox Watermark="描述你遇到的问题、复现步骤或期望…"
+                                 Text="{Binding ViewModel.FeedbackNote, Mode=TwoWay}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="90" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="开始收集反馈"
+                                    Classes="accent"
+                                    Click="ButtonStartFeedback_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsFeedbackBusy}" />
+                            <Button Content="取消"
+                                    Click="ButtonCancelFeedback_OnClick"
+                                    IsEnabled="{Binding ViewModel.IsFeedbackRunning}" />
+                            <Button Content="清理残留会话"
+                                    Click="ButtonResetFeedback_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsFeedbackBusy}" />
+                            <Button Content="自检并修复"
+                                    Click="ButtonSelfCheck_OnClick"
+                                    IsEnabled="{Binding !ViewModel.IsFeedbackBusy}" />
+                        </StackPanel>
+                        <ProgressBar IsIndeterminate="True"
+                                     IsVisible="{Binding ViewModel.IsFeedbackBusy}" />
+                        <TextBlock Text="{Binding ViewModel.FeedbackStatus}"
+                                   FontSize="12" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ViewModel.FeedbackZipPath}"
+                                   FontSize="11" Opacity="0.65" TextWrapping="Wrap"
+                                   IsVisible="{Binding ViewModel.FeedbackZipPath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <HyperlinkButton Content="打开 farmer-snack.github.io 提交更多信息"
+                                         FontSize="12"
+                                         Tag="https://farmer-snack.github.io"
+                                         Click="HyperlinkOpenLink_OnClick"
+                                         IsVisible="{Binding ViewModel.FeedbackResultUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Text="{Binding ViewModel.SelfCheckReport}"
+                                   FontSize="12" TextWrapping="Wrap"
+                                   IsVisible="{Binding ViewModel.SelfCheckReport, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+        </StackPanel>
+    </ScrollViewer>
+</controls:SettingsPageBase>

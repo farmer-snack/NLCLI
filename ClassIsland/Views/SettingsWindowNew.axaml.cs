@@ -201,7 +201,8 @@ public partial class SettingsWindowNew : ViewBase, IFANavigationPageFactory
             // 「变量调试」页不受「启用调试菜单」开关影响，默认就显示；集控策略禁用调试菜单时仍然隐藏（由 CanNavigate 处理）。
             .Where(page => page.Category != SettingsPageCategory.Debug
                            || SettingsService.Settings.IsDebugOptionsEnabled
-                           || page.Id == SettingPages.ConfigDebugSettingsPage.PageId)
+                           || page.Id == SettingPages.ConfigDebugSettingsPage.PageId
+                           || page.Id == SettingPages.NlcliToolboxSettingsPage.PageId)
             .OrderBy(page => page.Category)
             .ToList();
         var pagesByGroup = pages.ToLookup(page => page.GroupId);
@@ -583,7 +584,8 @@ public partial class SettingsWindowNew : ViewBase, IFANavigationPageFactory
         // 「变量调试」页有 226 个变量，每个都是一套复杂编辑器控件，重建一次会在 UI 线程
         // 实例化几千个可视化对象，表现为「点进页面卡一下」。它的内容固定不变，且 ViewModel
         // 已支持缓存后重新订阅（EnsureSubscribed），因此无论全局缓存策略如何都常驻缓存。
-        var alwaysCache = id == SettingPages.ConfigDebugSettingsPage.PageId;
+        var alwaysCache = id is SettingPages.ConfigDebugSettingsPage.PageId
+            or SettingPages.NlcliToolboxSettingsPage.PageId;
         if (id != SettingsNavigationPage.PageId &&
             (alwaysCache || SettingsService.Settings.SettingsPagesCachePolicy >= 1))
         {

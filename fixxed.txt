@@ -646,23 +646,33 @@ ViewModels/SettingsPages/WeatherDetailSettingsViewModel.cs）
 - 自检并修复（RunSelfCheckAsync）：检查/重建关键目录、从 Settings.json.bak 恢复损坏配置、
   清理残留反馈会话并恢复现场、调用 NativeDependencyService.EnsureAsync 修复原生库依赖。
 - 涉及：Services/FeedbackCollectionService.cs（新增）、App.Services.xaml.cs（DI 单例）、
-  App.axaml.cs（PostStartup 续跑钩子）、ConfigDebugSettingsViewModel.cs、ConfigDebugSettingsPage.axaml(.cs)。
+  App.axaml.cs（PostStartup 续跑钩子）、ConfigDebugSettingsViewModel.cs、NlcliToolboxSettingsPage.axaml(.cs)。
   编译 0 Error，状态机闭环已离线核验。
 
-配置快照备份与还原（2026-12-25）
-- 变量调试页「说明与调试入口」再增「配置快照备份与还原」折叠区：备注框、创建/刷新/打开目录、
-  快照列表、还原选中/删除选中。
-- 新增 Services/ConfigSnapshotService.cs（单例）：把 Settings.json、Config（排除快照目录自身，
-  防止递归打包越滚越大）、Profiles、Config/Management 与 Plugins 下的 .disabled/.uninstall 标记
-  打包成 Config/ConfigSnapshots/snapshot-时间戳.zip（data/ 前缀 + snapshot-info.txt 存时间/备注/文件数）。
-- 还原安全：先校验 zip 完整性并解压到临时目录（任一条目损坏即整体失败、不动现有配置）；
-  还原前自动为当前配置留一份 -auto 备份（最多保留 20 份）；逐文件原子写覆盖；
-  路径穿越双重校验（目标落在 AppRootFolderPath 内、解压落在临时目录内）；
-  还原成功后必须重启应用——否则 SettingsService 的 400ms 防抖保存会把内存旧配置写回磁盘覆盖还原结果。
-- 验证：编译 0 Error；离线实跑创建→列出→还原往返（ALL_PASS），确认 5 类文件纳入、零递归、
-  插件标记与托管配置在内、无 info 的散装 zip 被忽略、路径穿越校验正常。
-- 涉及：Services/ConfigSnapshotService.cs（新增）、App.Services.xaml.cs、ConfigDebugSettingsViewModel.cs、
-  ConfigDebugSettingsPage.axaml(.cs)。
+页面重组与撤快照（2026-12-25）
+- 变量调试页此前塞进「说明与调试入口」一个大折叠面板（更新编译/原生库/反馈自检/快照），过于拥挤。
+  拆分为三个页面：
+  ①「NLCLI 工具箱」NlcliToolboxSettingsPage（Internal 分类，紧跟「基本」注册，位置靠前显眼，
+     三个平级 FASettingsExpander：拉取更新并编译运行、原生库依赖检查、问题反馈与自检），
+     与变量调试页共用单例 ConfigDebugSettingsViewModel，更新中切页状态不丢；
+  ②「关于 NLCLI」AboutNlcliSettingsPage（About 分类，仿官方「关于 ClassIsland」页风格），
+     承接 fixxed.txt 改动记录主源/备用源、项目与反馈引导、官方调试入口开关；
+  ③ 变量调试页瘦身，只保留变量搜索/筛选/只读开关/重启按钮与变量列表。
+- SettingsWindowNew.axaml.cs：两个新页 ID 加入导航 Debug 例外与 alwaysCache 常驻缓存。
+- 撤销独立「配置快照备份与还原」功能（ConfigSnapshotService.cs 与其页面区已删除）：
+  与官方 FileFolderService 的自动备份/Backups 目录功能重复。改为融入官方自动化体系：
+  ① 行动「还原备份」RestoreBackupAction（classisland.fork.restoreBackup）：可选还原最近一次备份
+     或按名称指定，还原逻辑对齐官方 RecoverBackupPage（支持还原前清空配置与还原后重启）；
+  ② 行动「创建备份」CreateBackupAction（classisland.fork.createBackup）：直接调用官方
+     FileFolderService.CreateBackupAsync，可选 Auto_ 前缀与文件名前缀；
+  ③ 触发器「设置变动时」SettingsChangedTrigger（classisland.fork.settingsChanged）：
+     订阅 Settings.PropertyChanged 与 SettingsService.Settings 整体替换，带防抖合并与启动宽限期，
+     与「创建备份」行动组合可在配置变动后自动留底。
+  涉及新增：Models/Actions/BackupActionSettings.cs、Models/Automation/Triggers/SettingsChangedTriggerSettings.cs、
+  Controls/ActionSettingsControls/RestoreBackup*、CreateBackup*、
+  Controls/TriggerSettingsControls/SettingsChangedTriggerSettingsControl*、
+  Services/Automation/Actions/BackupActions.cs、Services/Automation/Triggers/SettingsChangedTrigger.cs、
+  App.Services.xaml.cs（注册）。编译 0 Error。
 
 ================================================
 [长期] 托盘图标开关与爱心手势
@@ -961,6 +971,10 @@ ClassIsland/Assets/XamlThemePreviews/classisland.liquidglass.png（180 KB）。
 - 更新页：整页删除（UpdateSettingsPage.axaml/.cs、UpdateSettingsPageViewModel.cs），
   ClassIsland.csproj 里的 Compile 项、App.Services 里的注册一并移除。
 - 关于页：整页删除（AboutSettingsPage.axaml/.cs、AboutSettingsViewModel.cs），注册移除。
+  注意（2026-12-25）：之后新建的是 fork 自己的「关于 NLCLI」AboutNlcliSettingsPage（About 分类，
+  只放 fixxed.txt 改动记录与 fork 说明，不含官方的开源许可/贡献者/推广链接），
+  与官方 AboutSettingsPage 不是同一个页面；下次同步上游若改动官方关于页，仍按本段删除处理，
+  不要把 AboutNlcliSettingsPage 当成官方关于页误删。
 - 开源水印：DevelopmentBuildAdorner.axaml 删除；MyWindow.cs、App.axaml.cs、Program.cs、
   ApplicationCommand.cs 去掉 ShowOssWatermark 相关代码；Generic.axaml 去掉 ResourceInclude；
   launchSettings.json 去掉「(水印)」启动配置。
@@ -1154,8 +1168,14 @@ ClassIsland/Assets/XamlThemePreviews/classisland.liquidglass.png（180 KB）。
 4. 插件可选依赖按需下载 —— 见同名段；文件：PluginDependencyService.cs、ClassIsland.csproj
 5. 天气详情 —— 见同名段；文件：Weather/、WeatherDetailSettingsPage*、OpenMeteoForecast.cs、
    WeatherCodeHelper.cs、WeatherService.cs、两个 WeatherForecastNotificationProvider、WeatherComponent.axaml
-6. 变量调试页 —— 见同名段；文件：ConfigDebugSettingsPage*、ConfigDebugSettingsViewModel.cs、
+6. 变量调试页 / NLCLI 工具箱 / 关于 NLCLI —— 见「变量调试页」段；文件：ConfigDebugSettingsPage*、
+   NlcliToolboxSettingsPage*、AboutNlcliSettingsPage*、ConfigDebugSettingsViewModel.cs、
    SettingsVariableEditor.cs、ConfigVariableItem.cs、SettingsWindowNew.axaml.cs
+   自动化「还原备份/创建备份」行动与「设置变动时」触发器见「变量调试页」段页面重组小节；
+   文件：Services/Automation/Actions/BackupActions.cs、Services/Automation/Triggers/SettingsChangedTrigger.cs、
+   Models/Actions/BackupActionSettings.cs、Models/Automation/Triggers/SettingsChangedTriggerSettings.cs、
+   Controls/ActionSettingsControls/{RestoreBackup,CreateBackup}*、
+   Controls/TriggerSettingsControls/SettingsChangedTriggerSettingsControl*。
 7. 提醒语音与音效 —— 见同名段；文件：Settings.cs、SettingsService.cs、SpeechService/、NotificationWorkerService.cs
 8. 液态玻璃主题 —— 见同名段；文件：XamlThemes/LiquidGlassTheme/、XamlThemePreviews/classisland.liquidglass.png、
    App.Services.xaml.cs、XamlThemeService.cs、Settings.cs

@@ -1,0 +1,102 @@
+<controls:SettingsPageBase x:Class="ClassIsland.Views.SettingPages.AboutNlcliSettingsPage"
+      xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:local="clr-namespace:ClassIsland.Views.SettingPages"
+      xmlns:controls="clr-namespace:ClassIsland.Core.Abstractions.Controls;assembly=ClassIsland.Core"
+      xmlns:controls1="clr-namespace:ClassIsland.Core.Controls;assembly=ClassIsland.Core"
+      xmlns:controls3="using:FluentAvalonia.UI.Controls"
+      xmlns:ci="http://classisland.tech/schemas/xaml/core"
+      xmlns:commands="http://classisland.tech/schemas/xaml/core"
+      mc:Ignorable="d"
+      d:DesignHeight="700" d:DesignWidth="900"
+      d:DataContext="{d:DesignInstance local:AboutNlcliSettingsPage}">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Classes="settings-container animated-intro" Spacing="12" Margin="0 0 0 24">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <controls1:IconText Glyph="&#xE9E4;" Text="关于 NLCLI" VerticalAlignment="Center" />
+                <Border Background="#1A4C8BF5" CornerRadius="4" Padding="7 2" VerticalAlignment="Center">
+                    <TextBlock Text="farmer-snack/NLCLI 维护" FontSize="11" Opacity="0.85" />
+                </Border>
+            </StackPanel>
+
+            <!-- 仿官方「关于 ClassIsland」页：应用标识 + 版本 -->
+            <controls3:FASettingsExpander Header="NLCLI">
+                <controls3:FASettingsExpander.Footer>
+                    <TextBlock Text="{x:Static commands:AppBase.AppVersion}"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </controls3:FASettingsExpander.Footer>
+                <controls3:FASettingsExpander.IconSource>
+                    <controls3:FAImageIconSource Source="/Assets/AppLogo.png" />
+                </controls3:FASettingsExpander.IconSource>
+                <controls3:FASettingsExpanderItem Description="ClassIsland 的 farmer-snack/NLCLI 定制分支，在官方上游基础上保留了托盘手势、变量调试、插件兼容、天气详情、自动修复原生库等 fork 特性。">
+                    <controls3:FASettingsExpanderItem.Footer>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <HyperlinkButton Content="项目仓库"
+                                             Tag="https://github.com/farmer-snack/NLCLI"
+                                             Click="HyperlinkOpenLink_OnClick" />
+                            <HyperlinkButton Content="更多信息 / 反馈"
+                                             Tag="https://farmer-snack.github.io"
+                                             Click="HyperlinkOpenLink_OnClick" />
+                        </StackPanel>
+                    </controls3:FASettingsExpanderItem.Footer>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+
+            <!-- 完整改动记录 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE946;}"
+                                          Header="完整改动记录（fixxed.txt）"
+                                          Description="每一次 fork 定制与修复都记录在这里，按功能大类归档。GitHub 主源与 jsDelivr CDN 备用源内容相同，任选其一查看。">
+                <controls3:FASettingsExpanderItem>
+                    <StackPanel Spacing="8">
+                        <WrapPanel Orientation="Horizontal">
+                            <TextBlock Text="主源：" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                            <HyperlinkButton Content="GitHub · fixxed.txt" FontSize="12"
+                                             Tag="https://github.com/farmer-snack/NLCLI/blob/develop/v2/misha-alpha/fixxed.txt"
+                                             Click="HyperlinkOpenLink_OnClick"
+                                             ToolTip.Tip="打开 GitHub 上的 fixxed.txt" />
+                            <TextBlock Text="备用源：" FontSize="12" Opacity="0.7" VerticalAlignment="Center" Margin="14 0 0 0" />
+                            <HyperlinkButton Content="CDN · jsDelivr" FontSize="12"
+                                             Tag="https://cdn.jsdelivr.net/gh/farmer-snack/NLCLI@develop/v2/misha-alpha/fixxed.txt"
+                                             Click="HyperlinkOpenLink_OnClick"
+                                             ToolTip.Tip="GitHub 打不开时用这个 CDN 备用源" />
+                        </WrapPanel>
+                        <SelectableTextBlock Text="https://github.com/farmer-snack/NLCLI/blob/develop/v2/misha-alpha/fixxed.txt"
+                                             FontSize="10" Opacity="0.55" TextWrapping="Wrap" />
+                        <SelectableTextBlock Text="https://cdn.jsdelivr.net/gh/farmer-snack/NLCLI@develop/v2/misha-alpha/fixxed.txt"
+                                             FontSize="10" Opacity="0.55" TextWrapping="Wrap" />
+                    </StackPanel>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+
+            <!-- 遇到的问题 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE3F6;}"
+                                          Header="遇到问题？"
+                                          Description="可在「NLCLI 工具箱」中一键收集截图、设置与插件信息并上传，或自检并修复常见问题；随后前往 farmer-snack.github.io 提交更多信息。">
+                <controls3:FASettingsExpanderItem Content="收集反馈与自检修复请前往「NLCLI 工具箱」页面。">
+                    <controls3:FASettingsExpanderItem.Footer>
+                        <HyperlinkButton Content="farmer-snack.github.io"
+                                         Tag="https://farmer-snack.github.io"
+                                         Click="HyperlinkOpenLink_OnClick" />
+                    </controls3:FASettingsExpanderItem.Footer>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+
+            <!-- 官方调试入口开关 -->
+            <controls3:FASettingsExpander IconSource="{ci:FluentIconSource &#xE2C8;}"
+                                          Header="调试选项"
+                                          Description="控制官方的「调试」入口是否显示。变量调试与 NLCLI 工具箱不受此开关影响，始终显示。">
+                <controls3:FASettingsExpanderItem>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="显示官方「调试」入口" FontSize="13" VerticalAlignment="Center" />
+                        <ToggleSwitch Grid.Column="1"
+                                      IsChecked="{Binding SettingsService.Settings.IsDebugOptionsEnabled, Mode=TwoWay}"
+                                      ToolTip.Tip="控制官方的「调试」入口；本分支的调试页不受影响。" />
+                    </Grid>
+                </controls3:FASettingsExpanderItem>
+            </controls3:FASettingsExpander>
+        </StackPanel>
+    </ScrollViewer>
+</controls:SettingsPageBase>

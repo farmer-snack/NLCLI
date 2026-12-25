@@ -1,0 +1,19 @@
+<ci:ActionSettingsControlBase x:Class="ClassIsland.Controls.ActionSettingsControls.CreateBackupActionSettingsControl"
+                              x:TypeArguments="actionSettings:CreateBackupActionSettings"
+                              xmlns="https://github.com/avaloniaui"
+                              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                              xmlns:local="clr-namespace:ClassIsland.Controls.ActionSettingsControls"
+                              xmlns:ci="http://classisland.tech/schemas/xaml/core"
+                              xmlns:actionSettings="clr-namespace:ClassIsland.Models.Actions"
+                              mc:Ignorable="d"
+                              d:DesignHeight="450" d:DesignWidth="800">
+    <StackPanel Spacing="8"
+                DataContext="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType=local:CreateBackupActionSettingsControl}}">
+        <TextBox Watermark="备份文件名前缀（可选，留空用时间戳命名）…"
+                 Text="{Binding Settings.FileNamePrefix}" />
+        <CheckBox Content="标记为自动备份（Auto_ 前缀，受自动备份数量上限管理）"
+                  IsChecked="{Binding Settings.IsAutoBackup}" />
+    </StackPanel>
+</ci:ActionSettingsControlBase>

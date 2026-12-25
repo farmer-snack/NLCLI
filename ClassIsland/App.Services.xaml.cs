@@ -81,7 +81,6 @@ public partial class App
         services.AddSingleton<OpenMeteoCacheService>();
         services.AddSingleton<OpenMeteoQuotaService>();
         services.AddSingleton<FeedbackCollectionService>();
-        services.AddSingleton<ConfigSnapshotService>();
         services.AddSingleton<FileFolderService>();
         services.AddSingleton<IAttachedSettingsHostService, AttachedSettingsHostService>();
         services.AddSingleton<IProfileService, ProfileService>();
@@ -188,6 +187,7 @@ public partial class App
         services.AddSettingsPageGroup("classisland.mainwindow", "\uec85", "主界面");
         // 设置页面
         services.AddSettingsPage<GeneralSettingsPage>();
+        services.AddSettingsPage<NlcliToolboxSettingsPage>();
         services.AddSettingsPage<InterfaceSettingsPage>();
         services.AddSettingsPage<ClockSettingsPage>();
         services.AddSettingsPage<StorageSettingsPage>();
@@ -219,6 +219,7 @@ public partial class App
         services.AddSettingsPage<ManagementCredentialsSettingsPage>();
         services.AddSettingsPage<ManagementPolicySettingsPage>();
         services.AddSettingsPage<ErrorSettingsPage>();
+        services.AddSettingsPage<AboutNlcliSettingsPage>();
         services.AddSettingsPage<SettingsNavigationPage>();
         // 主界面组件
         services.AddComponent<TextComponent, TextComponentSettingsControl>();
@@ -291,6 +292,7 @@ public partial class App
         services.AddTrigger<OnAfterSchoolTrigger>();
         services.AddTrigger<CurrentTimeStateChangedTrigger>();
         services.AddTrigger<PreTimePointTrigger, PreTimePointTriggerSettingsControl>();
+        services.AddTrigger<SettingsChangedTrigger, SettingsChangedTriggerSettingsControl>();
         // 规则
         services.AddRule("classisland.test.true", "总是为真", onHandle: _ => true);
         services.AddRule("classisland.test.false", "总是为假", onHandle: _ => false);
@@ -319,6 +321,8 @@ public partial class App
         services.AddAction<WeatherNotificationAction, WeatherNotificationActionSettingControl>();
         services.AddAction<AppQuitAction>();
         services.AddAction<AppRestartAction, AppRestartActionSettingsControl>();
+        services.AddAction<RestoreBackupAction, RestoreBackupActionSettingsControl>();
+        services.AddAction<CreateBackupAction, CreateBackupActionSettingsControl>();
 
         // 认证提供方
         services.AddAuthorizeProvider<PasswordAuthorizeProvider>();
