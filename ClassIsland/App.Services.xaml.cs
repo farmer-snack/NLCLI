@@ -233,6 +233,9 @@ public partial class App
         services.AddComponent<RollingComponent, RollingComponentSettingsControl>();
         services.AddComponent<GroupComponent>();
         services.AddComponent<StackComponent>();
+        services.AddComponent<BatteryComponent>();
+        services.AddComponent<NetworkStatusComponent>();
+        services.AddComponent<MemoryStatusComponent>();
         // 提醒提供方
         services.AddNotificationProvider<ClassNotificationProvider, ClassNotificationProviderSettingsControl>();
         services.AddNotificationProvider<AfterSchoolNotificationProvider, AfterSchoolNotificationProviderSettingsControl>();
@@ -293,6 +296,10 @@ public partial class App
         services.AddTrigger<CurrentTimeStateChangedTrigger>();
         services.AddTrigger<PreTimePointTrigger, PreTimePointTriggerSettingsControl>();
         services.AddTrigger<SettingsChangedTrigger, SettingsChangedTriggerSettingsControl>();
+        services.AddTrigger<AppExceptionTrigger>();
+        services.AddTrigger<NetworkStatusChangedTrigger, NetworkStatusChangedTriggerSettingsControl>();
+        services.AddTrigger<FileChangedTrigger, FileChangedTriggerSettingsControl>();
+        services.AddTrigger<PluginChangedTrigger, PluginChangedTriggerSettingsControl>();
         // 规则
         services.AddRule("classisland.test.true", "总是为真", onHandle: _ => true);
         services.AddRule("classisland.test.false", "总是为假", onHandle: _ => false);
@@ -323,6 +330,14 @@ public partial class App
         services.AddAction<AppRestartAction, AppRestartActionSettingsControl>();
         services.AddAction<RestoreBackupAction, RestoreBackupActionSettingsControl>();
         services.AddAction<CreateBackupAction, CreateBackupActionSettingsControl>();
+        services.AddAction<WriteFileAction, WriteFileActionSettingsControl>();
+        services.AddAction<WaitUntilAction, WaitUntilActionSettingsControl>();
+        services.AddAction<HttpRequestAction, HttpRequestActionSettingsControl>();
+        services.AddAction<ClipboardAction, ClipboardActionSettingsControl>();
+        services.AddAction<PlayAudioAction, PlayAudioActionSettingsControl>();
+        services.AddAction<DesktopToastAction, DesktopToastActionSettingsControl>();
+        services.AddAction<MainWindowVisibilityAction, MainWindowVisibilityActionSettingsControl>();
+        services.AddAction<ScreenshotAction, ScreenshotActionSettingsControl>();
 
         // 认证提供方
         services.AddAuthorizeProvider<PasswordAuthorizeProvider>();

@@ -253,6 +253,21 @@ public class ActionService : IActionService
             new ActionMenuTreeItem("classisland.app.restart", "重启 ClassIsland", "\ue0bd")
         ));
 
+        // fork 定制的行动单独成组，保证所有 addDefaultToMenu:false 的 fork 行动都能在「添加行动」里选到。
+        ActionMenuTree.Add(
+            new ActionMenuTreeGroup("NLCLI", "\ue943",
+            new ActionMenuTreeItem<CreateBackupActionSettings>("classisland.fork.createBackup", "创建备份", "\ue74e", _ => { }),
+            new ActionMenuTreeItem<RestoreBackupActionSettings>("classisland.fork.restoreBackup", "还原备份", "\ue74d", _ => { }),
+            new ActionMenuTreeItem<WriteFileActionSettings>("classisland.fork.writeFile", "写入文件", "\ue7c3", _ => { }),
+            new ActionMenuTreeItem<WaitUntilActionSettings>("classisland.fork.waitUntil", "等待直到条件满足", "\ue9a8", _ => { }),
+            new ActionMenuTreeItem<HttpRequestActionSettings>("classisland.fork.httpRequest", "发送 HTTP 请求", "\ue774", _ => { }),
+            new ActionMenuTreeItem<ClipboardActionSettings>("classisland.fork.copyClipboard", "复制到剪贴板", "\ue8c8", _ => { }),
+            new ActionMenuTreeItem<PlayAudioActionSettings>("classisland.fork.playAudio", "播放提示音或朗读", "\ue767", _ => { }),
+            new ActionMenuTreeItem<DesktopToastActionSettings>("classisland.fork.desktopToast", "发送系统通知", "\ue7e7", _ => { }),
+            new ActionMenuTreeItem<MainWindowVisibilityActionSettings>("classisland.fork.mainWindowVisibility", "显示或隐藏主界面", "\ue7e7", _ => { }),
+            new ActionMenuTreeItem<ScreenshotActionSettings>("classisland.fork.screenshot", "截屏并保存", "\ue722", _ => { })
+        ));
+
         return;
 
         static ActionMenuTreeItem<ModifyAppSettingsActionSettings> SettingItem(string displayName, string icon, string name) =>

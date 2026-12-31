@@ -97,6 +97,13 @@ public class PluginService : IPluginService
                 ZipFile.ExtractToDirectory(pkgPath, targetPath);
                 if(!isEnabledBefore) File.WriteAllText(Path.Combine(targetPath, ".disabled"), "");
                 InstalledPlugins.Add(manifest);
+                Services.Automation.PluginChangeMonitor.Notify(new ClassIsland.Models.Automation.Triggers.PluginChangeInfo
+                {
+                    PluginId = manifest.Id,
+                    PluginName = manifest.Name,
+                    Kind = 1,
+                    Description = "安装了新插件"
+                });
             }
             catch (Exception e)
             {
@@ -388,6 +395,11 @@ public class PluginService : IPluginService
             }
         }
         
+        // fork：插件加载完成后做一次变更对比（供「插件变更时」触发器消费），
+        // 并把与 fork 功能重复的插件入口从界面注册表隐藏。
+        Services.Automation.PluginChangeMonitor.Initialize();
+        PluginConflictService.ScanAndHide();
+
         AppBase.Current.AppStarted += CurrentOnAppStarted;
     }
 

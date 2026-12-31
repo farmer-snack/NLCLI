@@ -1226,3 +1226,67 @@ ClassIsland/Assets/XamlThemePreviews/classisland.liquidglass.png（180 KB）。
 - 定制 = 账本里有记录的改动，或 git 显示本地确实改过。
 - 上游同步本身（取上游 / 三方合并 / 冲突修正 / 同步引起的编译修复）不写进本账本。
 - 每个大类一段，同类改动追加到已有段落里，不按时间各开一段。
+
+================================================
+[长期] 自动化扩展、主界面组件与插件冲突隐藏（2026-12-31）
+================================================
+
+一、自动化触发器（全部 fork 新增，独立文件）
+--------------------------------------------
+- 应用异常时（classisland.fork.appException）
+  在 App.ProcessUnhandledException 开头调用 ForkAutomationEvents.RaiseAppException(e)；
+  事件投递到 UI 线程再触发工作流。所有订阅者异常在总线内被吞掉，不影响原有崩溃处理。
+- 网络状态变化时（classisland.fork.networkStatusChanged）
+  订阅 NetworkChange.NetworkAvailabilityChanged；可配置 任意/仅断网/仅联网。
+- 文件变化时（classisland.fork.fileChanged）
+  FileSystemWatcher 监视文件或目录（修改/新增/删除/重命名），防抖合并；路径或过滤变化会重建监视器，
+  监视目录不存在时记警告不报错。支持 {datetime} 等占位符与环境变量。
+- 插件变更时（classisland.fork.pluginChanged）
+  PluginChangeMonitor 在 InitializePlugins 之后把当前插件列表（ID/名称/版本/启用状态）写入
+  Config/ForkPluginSnapshot.json，并与上次快照对比：安装/更新=1、卸载=2、启用=3、禁用=4；
+  启动期间的变化由触发器加载时消费一次，运行期安装通过 Notify 即时触发。
+  本轮之前已存在的启动事件在 PluginService.ProcessPluginsInstall 里通知。
+- 注意：两个静态事件源（ForkAutomationEvents / PluginChangeMonitor）都在 ClassIsland.Services.Automation 下，
+  新增触发器不要重复订阅；UnLoaded 必须退订。
+
+二、自动化行动（全部 fork 新增，设置控件为纯 C# 构建，不走 XAML）
+--------------------------------------------------------------
+- 写入文件（classisland.fork.writeFile）：覆盖/追加，自动建目录，UTF-8 无 BOM。
+- 等待直到条件满足（classisland.fork.waitUntil）：文件存在/不存在、进程运行/未运行、网络可用/不可用；
+  轮询间隔≥50ms，超时 0 表示一直等；被中断时按正常取消处理。
+- 发送 HTTP 请求（classisland.fork.httpRequest）：GET/POST/PUT/DELETE，超时、响应保存文件，
+  非 2xx 视为失败抛出（日志带截断的响应内容）。
+- 复制到剪贴板（classisland.fork.copyClipboard）：UI 线程访问 TopLevel.Clipboard，需要 using Avalonia.Input.Platform。
+- 播放提示音或朗读（classisland.fork.playAudio）：播放文件走 IAudioService（音量 0~1），朗读走 ISpeechService。
+- 发送系统通知（classisland.fork.desktopToast）：PlatformServices.DesktopToastService。
+- 显示或隐藏主界面（classisland.fork.mainWindowVisibility）：显示/隐藏/切换，UI 线程操作 MainWindow。
+- 截屏并保存（classisland.fork.screenshot）：复用 FeedbackWin32.CaptureVirtualScreen（仅 Windows），
+  留空保存到「图片/ClassIsland/时间戳.png」。
+- 文本占位符（ForkTextTemplateHelper）：{time} {date} {datetime} {user} {machine} 以及 {{配置变量名}}
+  （同「变量调试」页的 Settings 属性），未知占位符原样保留。
+- 菜单可见性：以上行动以及之前的创建/还原备份在 [ActionInfo] 里仍是 addDefaultToMenu:false，
+  统一由 ActionService 构造函数新增的「NLCLI」菜单组挂出（带泛型 ActionMenuTreeItem<T> 设置类型），
+  否则它们在「添加行动」菜单里不可见。
+
+三、主界面组件（新增 3 个，非泛型 ComponentBase，无设置项）
+----------------------------------------------------------
+- 电池电量（GUID ...6A01）：Windows GetSystemPowerStatus、Linux /sys/class/power_supply、macOS pmset。
+- 网络状态（GUID ...6A02）：NetworkInterface.GetIsNetworkAvailable，Online/Offline 每 5 秒刷新。
+- 内存占用（GUID ...6A03）：Windows GlobalMemoryStatusEx、Linux /proc/meminfo，每 10 秒刷新。
+- 三个组件都用 DispatcherTimer，Attached/Detached 成对启停，不泄漏定时器。
+
+四、插件入口冲突隐藏（PluginConflictService）
+--------------------------------------------
+- 在 PluginService.InitializePlugins 末尾调用 ScanAndHide：遍历每个插件加载上下文的程序集类型，
+  读取 SettingsPageInfo / ActionInfo / TriggerInfo 属性。
+- 指纹表：fork 页面名（NLCLI 工具箱、关于 NLCLI、变量调试、天气详情）+ 关键词（nlcli、问题反馈、
+  变量调试、自检、原生库依赖）；fork 行动名（创建/还原备份、写入文件、等待直到条件满足、发送 HTTP 请求、
+  复制到剪贴板、播放提示音或朗读、发送系统通知、显示或隐藏主界面、截屏并保存）；fork 触发器名（设置变动时、
+  应用异常时、网络状态变化时、文件变化时、插件变更时）。名称归一化（去空白转小写）后比较。
+- 命中后从 SettingsWindowRegistryService.Registered / IActionService.ActionInfos（及 ActionMenuTree 递归）/
+  IAutomationService.RegisteredTriggers 中移除，仅隐藏界面入口，不卸载插件、不阻止插件运行；命中写日志
+  「[插件冲突] ...」。
+- 新增插件入口或 fork 功能时记得同步更新指纹表。
+- 同步注意：App.axaml.cs(ProcessUnhandledException 开头)、PluginService.cs(InitializePlugins 末尾与安装分支)、
+  ActionService.cs(构造函数新增 NLCLI 菜单组)、App.Services.xaml.cs(注册新组件/触发器/行动) 都是接入点，
+  上游改动这几处时按本次改动保留。

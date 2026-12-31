@@ -452,6 +452,8 @@ public partial class App : AppBase, IAppHost
         // }
 #endif
         Logger?.LogCritical(e, "发生严重错误");
+        // fork：「应用异常时」自动化触发器（尽力通知，自身异常绝不影响原有崩溃处理）。
+        Services.Automation.ForkAutomationEvents.RaiseAppException(e);
         IsCrashed = true;
         var safe = _isCriticalSafeModeEnabled && (!(IAppHost.TryGetService<IWindowRuleService>()?.IsForegroundWindowClassIsland() ?? false));
 
