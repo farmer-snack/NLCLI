@@ -25,5 +25,7 @@
                            Minimum="0" Maximum="300" Increment="1"
                            Width="120" />
         </StackPanel>
+        <CheckBox Content="关联工作流包含「还原备份」时跳过触发（防死循环，默认开启）"
+                  IsChecked="{Binding Settings.SkipRestoreBackupLoop}" />
     </StackPanel>
 </ci:TriggerSettingsControlBase>

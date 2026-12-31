@@ -32,4 +32,21 @@ public class SettingsChangedTriggerSettings : ObservableRecipient
             OnPropertyChanged();
         }
     }
+
+    private bool _skipRestoreBackupLoop = true;
+
+    /// <summary>
+    /// 关联工作流包含「还原备份」行动时是否跳过触发（默认开启）。
+    /// 还原备份会改写配置并重启，若不跳过会形成「还原→设置变动→再还原」死循环。
+    /// </summary>
+    public bool SkipRestoreBackupLoop
+    {
+        get => _skipRestoreBackupLoop;
+        set
+        {
+            if (value == _skipRestoreBackupLoop) return;
+            _skipRestoreBackupLoop = value;
+            OnPropertyChanged();
+        }
+    }
 }

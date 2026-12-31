@@ -673,6 +673,14 @@ ViewModels/SettingsPages/WeatherDetailSettingsViewModel.cs）
   Controls/TriggerSettingsControls/SettingsChangedTriggerSettingsControl*、
   Services/Automation/Actions/BackupActions.cs、Services/Automation/Triggers/SettingsChangedTrigger.cs、
   App.Services.xaml.cs（注册）。编译 0 Error。
+- 防死循环（2026-12-31）：若「设置变动时」触发器的关联工作流里包含「还原备份」行动，
+  还原会写配置并重启、重启后加载配置又会引发设置变动，形成「还原→设置变动→再还原」循环。
+  在该触发器里默认跳过这种情况：触发前检查 AssociatedWorkflow.ActionSet.ActionItems 是否含
+  classisland.fork.restoreBackup，含且 Settings.SkipRestoreBackupLoop（默认 true）为真时不触发，
+  并首次记一条警告日志。设置控件里新增开关「关联工作流包含『还原备份』时跳过触发（防死循环，默认开启）」。
+  涉及：Services/Automation/Triggers/SettingsChangedTrigger.cs、
+  Models/Automation/Triggers/SettingsChangedTriggerSettings.cs、
+  Controls/TriggerSettingsControls/SettingsChangedTriggerSettingsControl.axaml。
 
 ================================================
 [长期] 托盘图标开关与爱心手势

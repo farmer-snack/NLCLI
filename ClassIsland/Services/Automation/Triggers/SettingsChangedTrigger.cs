@@ -9,6 +9,8 @@ using Avalonia.Threading;
 using ClassIsland.Core.Abstractions.Automation;
 using ClassIsland.Core.Attributes;
 using ClassIsland.Models.Automation.Triggers;
+using ClassIsland.Shared;
+using Microsoft.Extensions.Logging;
 
 namespace ClassIsland.Services.Automation.Triggers;
 
@@ -16,16 +18,44 @@ namespace ClassIsland.Services.Automation.Triggers;
 /// 「设置变动时」触发器：应用设置（Settings.json 中的变量）发生变动时触发。
 /// 连续变动经防抖合并为一次触发；启动初期有一段宽限期避开初始化赋值刷屏。
 /// 与「创建备份」行动组合，可在配置变动后自动留底。
+/// 若关联工作流的行动里包含「还原备份」，默认跳过触发：还原备份会写配置并重启，
+/// 会再次引发设置变动，形成「还原 → 变动 → 再还原」死循环。
 /// </summary>
 [TriggerInfo("classisland.fork.settingsChanged", "设置变动时", "\ue74f")]
 public class SettingsChangedTrigger : TriggerBase<SettingsChangedTriggerSettings>
 {
+    /// <summary>「还原备份」行动的注册 ID。</summary>
+    private const string RestoreBackupActionId = "classisland.fork.restoreBackup";
+
     private readonly DateTime _loadedAt = DateTime.UtcNow;
     private CancellationTokenSource? _debounceCts;
     private readonly object _gate = new();
     private bool _subscribedToSettingsObject;
+    private bool _skippedRestoreLoopLogged;
 
     private SettingsService SettingsService => App.GetService<SettingsService>();
+
+    private ILogger<SettingsChangedTrigger>? Logger => IAppHost.TryGetService<ILogger<SettingsChangedTrigger>>();
+
+    /// <summary>
+    /// 关联工作流的行动中是否包含「还原备份」——命中则默认跳过触发，防止死循环。
+    /// </summary>
+    private bool WorkflowContainsRestoreBackup()
+    {
+        var actions = AssociatedWorkflow?.ActionSet?.ActionItems;
+        if (actions == null)
+        {
+            return false;
+        }
+        foreach (var item in actions)
+        {
+            if (string.Equals(item.Id, RestoreBackupActionId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public override void Loaded()
     {
@@ -106,6 +136,18 @@ public class SettingsChangedTrigger : TriggerBase<SettingsChangedTriggerSettings
                     }
                     if (!cts.IsCancellationRequested)
                     {
+                        // 默认跳过：工作流包含「还原备份」行动时，触发还原会改配置并重启，
+                        // 又会引发设置变动而再次触发，形成死循环。
+                        if (Settings.SkipRestoreBackupLoop && WorkflowContainsRestoreBackup())
+                        {
+                            if (!_skippedRestoreLoopLogged)
+                            {
+                                _skippedRestoreLoopLogged = true;
+                                Logger?.LogWarning(
+                                    "[自动化·设置变动时] 关联工作流包含「还原备份」行动，已默认跳过触发以避免「还原→设置变动→再还原」死循环。");
+                            }
+                            return;
+                        }
                         Trigger();
                     }
                 }
