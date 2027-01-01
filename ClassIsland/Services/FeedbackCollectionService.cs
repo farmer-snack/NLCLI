@@ -111,14 +111,42 @@ public sealed class FeedbackCollectionService
 
         try
         {
+            // fork：反馈收集前先清理上次残留的会话，再跑一次自检，优先自动修复可修复的问题，
+            // 并把自检结果写进反馈包。
+            await CleanupResidualSessionAsync(null, null);
+            Report("正在先检查可自动修复的问题…");
+            SelfCheckReport? selfCheck = null;
+            try
+            {
+                selfCheck = await RunSelfCheckAsync(_runningCancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "反馈前的自动自检失败，将继续收集反馈。");
+            }
+
             var session = new FeedbackSession
             {
                 Id = DateTime.Now.ToString("yyyyMMdd-HHmmss"),
                 Stage = FeedbackStage.PrepareAndBaseline,
                 UserNote = userNote ?? "",
-                CreatedAt = DateTimeOffset.Now.ToString("o")
+                CreatedAt = DateTimeOffset.Now.ToString("o"),
+                SelfCheckSummary = selfCheck == null ? "" : BuildSelfCheckSummary(selfCheck)
             };
             SaveSession(session);
+            if (selfCheck != null && selfCheck.FixedItems.Count > 0)
+            {
+                Report($"已自动处理 {selfCheck.FixedItems.Count} 项自检问题，开始收集反馈…");
+            }
+            else
+            {
+                Report("自检完成，开始收集反馈…");
+            }
+
             await ExecuteFromStageAsync(session, _runningCancellation.Token);
         }
         catch (OperationCanceledException)
@@ -176,6 +204,13 @@ public sealed class FeedbackCollectionService
         {
             Report("正在继续反馈收集…");
             await ExecuteFromStageAsync(session, _runningCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Report("已取消反馈收集，正在恢复原有设置…");
+            await RestoreSessionAsync(session);
+            ClearSession();
+            Report("已取消。");
         }
         catch (Exception ex)
         {
@@ -327,6 +362,12 @@ public sealed class FeedbackCollectionService
             if (IAppHost.GetService<MainWindow>() is { ViewModel: { } vm })
             {
                 vm.IsEditMode = false;
+                if (IAppHost.TryGetService<MainWindow>() is { } mainWindow)
+                {
+                    // 退出编辑模式后恢复工具窗口标记，避免窗口长期停留在非工具窗口样式。
+                    PlatformServices.WindowPlatformService.SetWindowFeature(mainWindow, WindowFeatures.ToolWindow,
+                        !settings.IsScreenRecordingModeEnabled);
+                }
             }
         });
 
@@ -401,7 +442,14 @@ public sealed class FeedbackCollectionService
                 "诉求：\n" + (string.IsNullOrWhiteSpace(session.UserNote) ? "（未填写）" : session.UserNote) +
                 "\n\n收集时间：" + session.CreatedAt +
                 "\n反馈会话：" + session.Id +
-                "\n引导提交更多信息：" + MoreInfoUrl + "\n");
+                "\n引导提交更多信息：" + MoreInfoUrl +
+                "\n\n自动自检结果：\n" +
+                (string.IsNullOrWhiteSpace(session.SelfCheckSummary) ? "（未执行）" : session.SelfCheckSummary) +
+                "\n");
+            if (!string.IsNullOrWhiteSpace(session.SelfCheckSummary))
+            {
+                AddTextEntry(archive, "selfcheck.txt", session.SelfCheckSummary);
+            }
 
             AddDirectoryFiles(archive, CommonDirectories.AppConfigPath, "config", "*.json");
             var settingsFile = Path.Combine(CommonDirectories.AppRootFolderPath, "Settings.json");
@@ -471,6 +519,107 @@ public sealed class FeedbackCollectionService
             }
         }
 
+        // 设置文件缺失但存在备份时直接恢复。
+        try
+        {
+            var missingSettingsPath = Path.Combine(CommonDirectories.AppRootFolderPath, "Settings.json");
+            var missingSettingsBackup = missingSettingsPath + ".bak";
+            if (!File.Exists(missingSettingsPath) && File.Exists(missingSettingsBackup))
+            {
+                issues.Add("Settings.json 缺失，但存在 Settings.json.bak。");
+                File.Copy(missingSettingsBackup, missingSettingsPath, true);
+                fixedItems.Add("已从 Settings.json.bak 恢复 Settings.json。");
+            }
+        }
+        catch (Exception ex)
+        {
+            issues.Add($"恢复缺失的 Settings.json 失败：{ex.Message}");
+        }
+
+        // 配置目录内损坏的 JSON 文件有 .bak 备份时自动恢复。
+        try
+        {
+            if (Directory.Exists(CommonDirectories.AppConfigPath))
+            {
+                foreach (var configFile in Directory.EnumerateFiles(CommonDirectories.AppConfigPath, "*.json",
+                             SearchOption.TopDirectoryOnly))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var configName = Path.GetFileName(configFile);
+                    if (string.Equals(configName, SessionFileName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var backupFile = configFile + ".bak";
+                    if (!File.Exists(backupFile))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        using var _ = JsonDocument.Parse(File.ReadAllText(configFile));
+                    }
+                    catch (JsonException)
+                    {
+                        issues.Add($"配置文件损坏：{configName}");
+                        File.Copy(backupFile, configFile, true);
+                        fixedItems.Add($"已从 {configName}.bak 恢复 {configName}。");
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            issues.Add($"检查配置目录失败：{ex.Message}");
+        }
+
+        // 清理临时目录中超过 7 天的残留文件。
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Directory.Exists(CommonDirectories.AppTempFolderPath))
+            {
+                var cutoff = DateTime.Now.AddDays(-7);
+                var removed = 0;
+                foreach (var tempFile in Directory.EnumerateFiles(CommonDirectories.AppTempFolderPath, "*",
+                             SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTime(tempFile) < cutoff)
+                        {
+                            File.Delete(tempFile);
+                            removed++;
+                        }
+                    }
+                    catch
+                    {
+                        // 正在被占用的临时文件跳过。
+                    }
+                }
+
+                if (removed > 0)
+                {
+                    issues.Add($"临时目录存在 {removed} 个超过 7 天的残留文件。");
+                    fixedItems.Add($"已清理临时目录中 {removed} 个过期文件。");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            issues.Add($"清理临时目录失败：{ex.Message}");
+        }
+
         // 设置文件损坏时 ConfigureFileHelper 会自动从 .bak 恢复，这里主动触发一次校验。
         try
         {
@@ -486,6 +635,8 @@ public sealed class FeedbackCollectionService
                     {
                         File.Copy(backup, settingsPath, true);
                         fixedItems.Add("已从 Settings.json.bak 恢复配置文件。");
+                        // 已修复的加载错误移出错误列表，避免下次自检重复报告。
+                        ConfigureFileHelper.Errors.Remove(critical);
                     }
                     else
                     {
@@ -499,13 +650,10 @@ public sealed class FeedbackCollectionService
             issues.Add($"检查设置文件失败：{ex.Message}");
         }
 
-        // 清理残留的反馈会话并恢复现场。
-        if (HasPendingSession)
+        // 清理残留的反馈会话并恢复现场（反馈流程运行中时不动当前会话）。
+        if (!_isRunning)
         {
-            issues.Add("检测到上次未完成的反馈收集会话。");
-            await RestoreSessionAsync(TryLoadSession());
-            ClearSession();
-            fixedItems.Add("已清理残留反馈会话并恢复原有设置与插件状态。");
+            await CleanupResidualSessionAsync(issues, fixedItems);
         }
 
         // 原生库依赖自动修复。
@@ -552,7 +700,10 @@ public sealed class FeedbackCollectionService
         if (IAppHost.TryGetService<MainWindow>() is { } mainWindow)
         {
             PlatformServices.WindowPlatformService.SetWindowFeature(mainWindow, WindowFeatures.Private, false);
-            PlatformServices.WindowPlatformService.SetWindowFeature(mainWindow, WindowFeatures.ToolWindow, false);
+            // 工具窗口标记与主窗口 UpdateWindowFeatures 的判定保持一致：
+            // 非编辑模式下应为工具窗口（除非处于窗口模式/屏幕录制模式）。
+            var isEditMode = mainWindow.ViewModel?.IsEditMode ?? false;
+            PlatformServices.WindowPlatformService.SetWindowFeature(mainWindow, WindowFeatures.ToolWindow, !isEditMode);
         }
     }
 
@@ -693,8 +844,9 @@ public sealed class FeedbackCollectionService
                     }
                     PlatformServices.WindowPlatformService.SetWindowFeature(mainWindow, WindowFeatures.Private,
                         session.OriginalCaptureBlocking);
+                    var isWindowMode = mainWindow.ViewModel?.IsWindowMode ?? false;
                     PlatformServices.WindowPlatformService.SetWindowFeature(mainWindow, WindowFeatures.ToolWindow,
-                        !session.OriginalScreenRecordingMode);
+                        !isWindowMode && !session.OriginalScreenRecordingMode);
                 }
             });
         }
@@ -722,6 +874,39 @@ public sealed class FeedbackCollectionService
                 _logger.LogWarning(ex, "恢复插件启用状态失败：{Path}", kv.Key);
             }
         }
+    }
+
+    private async Task CleanupResidualSessionAsync(List<string>? issues, List<string>? fixedItems)
+    {
+        var residual = TryLoadSession();
+        if (residual == null || residual.Stage == FeedbackStage.Completed)
+        {
+            return;
+        }
+
+        issues?.Add("检测到上次未完成的反馈收集会话。");
+        await RestoreSessionAsync(residual);
+        ClearSession();
+        fixedItems?.Add("已清理残留反馈会话并恢复原有设置与插件状态。");
+    }
+
+    private static string BuildSelfCheckSummary(SelfCheckReport report)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"发现 {report.Issues.Count} 项，已处理 {report.FixedItems.Count} 项：");
+        foreach (var issue in report.Issues)
+        {
+            sb.AppendLine($"  · 问题：{issue}");
+        }
+        foreach (var fix in report.FixedItems)
+        {
+            sb.AppendLine($"  · 修复：{fix}");
+        }
+        if (report.Issues.Count == 0 && report.FixedItems.Count == 0)
+        {
+            sb.AppendLine("  未发现需要处理的问题。");
+        }
+        return sb.ToString();
     }
 
     private static string BuildPluginManifestReport()
@@ -871,6 +1056,7 @@ public sealed class FeedbackCollectionService
         public Dictionary<string, bool> OriginalPluginDisabled { get; set; } = new(StringComparer.Ordinal);
         public List<string> Screenshots { get; set; } = [];
         public List<string> Notes { get; set; } = [];
+        public string SelfCheckSummary { get; set; } = "";
         public string? LastZipPath { get; set; }
         public string? LastUploadUrl { get; set; }
         public string? LastError { get; set; }

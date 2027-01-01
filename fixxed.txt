@@ -1290,3 +1290,73 @@ ClassIsland/Assets/XamlThemePreviews/classisland.liquidglass.png（180 KB）。
 - 同步注意：App.axaml.cs(ProcessUnhandledException 开头)、PluginService.cs(InitializePlugins 末尾与安装分支)、
   ActionService.cs(构造函数新增 NLCLI 菜单组)、App.Services.xaml.cs(注册新组件/触发器/行动) 都是接入点，
   上游改动这几处时按本次改动保留。
+
+================================================
+[长期] 自动化二期扩展、反馈前自动自检、近期功能 bug 排查（2027-01-01）
+================================================
+
+一、反馈流程增强：开始收集前先自动自检并修复（fork 定制）
+------------------------------------------------------
+- FeedbackCollectionService.StartAsync 在创建反馈会话之前：
+  1) 先清理上次残留的未完成会话（RestoreSessionAsync + ClearSession）；
+  2) 调用 RunSelfCheckAsync() 自动自检并修复可修复问题；
+  3) 把自检结果写入 FeedbackSession.SelfCheckSummary，随 feedback.txt 与 selfcheck.txt 一起打进反馈包。
+- 自检新增可自动修复场景：
+  - Settings.json 整个缺失但存在 Settings.json.bak 时自动恢复；
+  - Config 目录内损坏的 *.json 若有同名 .bak 自动恢复；
+  - 清理临时目录超过 7 天的残留文件；
+  - 残留反馈会话判定放宽为「阶段不是 Completed」的任何会话（原仅重启等待阶段）；
+  - 修复 Settings 后把对应 ConfigureFileHelper.Errors 项移除，避免重复报告。
+- RunSelfCheckAsync 在反馈流程运行中（_isRunning=true）不会去清理/恢复当前会话，
+  防止自动化「自检并自动修复」行动在反馈进行中把现场重置。
+
+二、自动化触发器（本轮新增 4 个）
+-------------------------------
+- 进程启动或退出时（classisland.fork.processChanged）：轮询进程列表，模式 任意/仅启动/仅退出，
+  可调轮询间隔；进程名或参数变化时重设基线，避免改配置误触发。
+- 电量阈值时（classisland.fork.batteryThreshold）：低于/高于阈值且从另一侧跨入时触发一次，
+  无电池设备不触发；电量读取复用 ForkSystemInfo.TryGetBatteryPercent（Win/Linux/macOS）。
+- 提醒开始或结束时（classisland.fork.notificationPlaying）：订阅 INotificationHostService.PropertyChanged
+  的 IsNotificationsPlaying，可筛选开始/结束。
+- 前台窗口变化时（classisland.fork.foregroundWindowChanged）：仅 Windows，轮询 GetForegroundWindow，
+  按进程名过滤（逗号分隔，留空任意），进程/标题变化时触发。
+
+三、自动化行动（本轮新增 6 个）
+-----------------------------
+- 打开文件或网址（classisland.fork.openPath）：系统默认程序打开，支持占位符。
+- 文件操作（classisland.fork.fileOperation）：复制/移动/删除文件或目录、新建目录；跨卷移动回退为复制+删除。
+- 下载文件（classisland.fork.downloadFile）：先写 .download 临时文件，成功后替换，失败清理。
+- 结束进程（classisland.fork.killProcess）：按进程名结束，可选结束子进程。
+- 自检并自动修复（classisland.fork.runSelfCheck）：调用 FeedbackCollectionService.RunSelfCheckAsync。
+- 锁定屏幕（classisland.fork.lockScreen）：仅 Windows 的 LockWorkStation。
+- 上述行动与之前的 fork 行动一起挂在 ActionService 的「NLCLI」菜单组里；新行动 ID/名称已同步加入
+  PluginConflictService 的指纹表。
+
+四、主界面组件（本轮新增 2 个）
+-----------------------------
+- 磁盘剩余空间（GUID ...6A04）：DriveInfo，每 60 秒刷新。
+- 系统运行时间（GUID ...6A05）：Environment.TickCount64，每 30 秒刷新。
+
+五、本轮排查并修复的 fork 功能 bug
+---------------------------------
+1. 行动设置控件的绑定路径用的是受保护属性 Settings（Avalonia 反射绑定在 DataContext=控件时
+   不可靠）。新增 ForkActionSettingsControlBase<T> 暴露公开 CurrentSettings，所有 fork 行动设置控件
+   改为继承它并绑定 CurrentSettings.*；ActionSettingsControlBase.GetInstance 仍能通过 BaseType
+   的泛型参数识别设置类型。
+2. FileChangedTrigger 的防抖 CTS 无锁读写且 Cancel 后立即 Dispose，存在并发丢 CTS / 对象已释放风险；
+   改为锁内替换、旧 CTS 只取消、在新旧任务结束时各自释放。
+3. SettingsChangedTrigger 的启动宽限期 _loadedAt 只在构造时赋值，工作流重载后宽限期失效；
+   改为在 Loaded 时重置。
+4. FeedbackCollectionService 窗口特征恢复不准确：工具窗口标记与 MainWindow.UpdateWindowFeatures
+   的判定不一致（编辑模式/屏幕录制模式）；ApplyCaptureUnblockedWindowFeatures 与 RestoreSessionAsync
+   统一按「非编辑模式且非屏幕录制」设置 ToolWindow，并在退出编辑模式后恢复。
+5. FeedbackCollectionService.ResumePendingSessionAsync 未处理 OperationCanceledException，
+   取消续跑时会被当失败并留下会话；补上与 StartAsync 一致的取消分支（恢复现场并清理会话）。
+6. PluginChangeMonitor.Diff 中新插件分支的三元表达式永远取「安装了新插件」，清理为固定文案。
+7. 反馈自检的「残留会话」判定过窄（只认重启等待阶段），其它阶段中断的会话会残留；已放宽。
+
+六、下次同步注意
+----------------
+- 新增同步接入点：ClassIsland/App.Services.xaml.cs（新组件/触发器/行动注册）、
+  ClassIsland/Services/ActionService.cs（NLCLI 菜单组新增项）、ClassIsland/Services/PluginConflictService.cs
+  （指纹表）。

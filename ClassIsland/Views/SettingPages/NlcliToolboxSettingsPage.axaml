@@ -130,7 +130,7 @@
                                           Description="一键收集截图、设置与插件信息打包上传 Filebin（bin：classisland-feedback），并引导到 farmer-snack.github.io 提交更多信息；也可自检并自动修复常见配置与依赖问题。">
                 <controls3:FASettingsExpanderItem>
                     <StackPanel Spacing="8">
-                        <TextBlock Text="填写你的诉求（可选），会一并写进反馈包。开始后会依次最小化前台窗口、临时关闭禁止截屏、显示所有行与组件、分别在全插件与无插件状态下重启截图，最后打包上传；过程会自动恢复你的原有设置与插件状态。"
+                        <TextBlock Text="填写你的诉求（可选），会一并写进反馈包。开始前会先自动自检并修复可修复的问题（目录缺失、配置损坏、原生库依赖、残留会话、过期临时文件），自检结果也会写进反馈包。之后依次最小化前台窗口、临时关闭禁止截屏、显示所有行与组件、分别在全插件与无插件状态下重启截图，最后打包上传；过程会自动恢复你的原有设置与插件状态。"
                                    Classes="l-instructive" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
                         <TextBox Watermark="描述你遇到的问题、复现步骤或期望…"
                                  Text="{Binding ViewModel.FeedbackNote, Mode=TwoWay}"

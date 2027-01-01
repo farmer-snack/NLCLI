@@ -103,3 +103,142 @@ public sealed class PluginChangeInfo
 
     public static List<PluginChangeInfo> Pending { get; set; } = new();
 }
+
+/// <summary>「进程启动或退出时」触发器的设置。</summary>
+public class ProcessChangedTriggerSettings : ObservableRecipient
+{
+    private string _processName = "";
+
+    /// <summary>进程名（可不带 .exe）。</summary>
+    public string ProcessName
+    {
+        get => _processName;
+        set
+        {
+            if (value == _processName) return;
+            _processName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _mode;
+
+    /// <summary>0 = 启动或退出；1 = 仅启动；2 = 仅退出。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _pollMilliseconds = 1000;
+
+    public int PollMilliseconds
+    {
+        get => _pollMilliseconds;
+        set
+        {
+            if (value == _pollMilliseconds) return;
+            _pollMilliseconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「电量阈值时」触发器的设置。</summary>
+public class BatteryThresholdTriggerSettings : ObservableRecipient
+{
+    private int _threshold = 20;
+
+    /// <summary>电量阈值（0 ~ 100）。</summary>
+    public int Threshold
+    {
+        get => _threshold;
+        set
+        {
+            if (value == _threshold) return;
+            _threshold = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _mode;
+
+    /// <summary>0 = 低于阈值；1 = 高于阈值。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _checkSeconds = 60;
+
+    public int CheckSeconds
+    {
+        get => _checkSeconds;
+        set
+        {
+            if (value == _checkSeconds) return;
+            _checkSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「提醒开始或结束时」触发器的设置。</summary>
+public class NotificationPlayingTriggerSettings : ObservableRecipient
+{
+    private int _mode;
+
+    /// <summary>0 = 任意变化；1 = 提醒开始；2 = 提醒结束。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「前台窗口变化时」触发器的设置。</summary>
+public class ForegroundWindowChangedTriggerSettings : ObservableRecipient
+{
+    private string _processFilter = "";
+
+    /// <summary>只对这些进程生效（逗号分隔，不区分大小写）；留空表示任意进程。</summary>
+    public string ProcessFilter
+    {
+        get => _processFilter;
+        set
+        {
+            if (value == _processFilter) return;
+            _processFilter = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _pollMilliseconds = 1000;
+
+    public int PollMilliseconds
+    {
+        get => _pollMilliseconds;
+        set
+        {
+            if (value == _pollMilliseconds) return;
+            _pollMilliseconds = value;
+            OnPropertyChanged();
+        }
+    }
+}

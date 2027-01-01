@@ -168,7 +168,7 @@ internal static class PluginChangeMonitor
                     PluginId = id,
                     PluginName = entry.Name,
                     Kind = 1,
-                    Description = old == null ? "安装了新插件" : "插件版本更新"
+                    Description = "安装了新插件"
                 });
                 continue;
             }

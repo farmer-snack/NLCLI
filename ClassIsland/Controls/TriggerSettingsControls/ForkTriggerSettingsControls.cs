@@ -40,3 +40,56 @@ public class PluginChangedTriggerSettingsControl : TriggerSettingsControlBase<Pl
             ForkSettingsControlFactory.Help("启动时会对比上次启动的插件快照，检测到变化后补触发一次；运行期安装/卸载插件即时触发。"));
     }
 }
+
+/// <summary>「进程启动或退出时」设置控件。</summary>
+public class ProcessChangedTriggerSettingsControl : TriggerSettingsControlBase<ProcessChangedTriggerSettings>
+{
+    public ProcessChangedTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("进程名（可不带 .exe）", ForkSettingsControlFactory.TextBox("Settings.ProcessName", "例如 WeChat")),
+            ForkSettingsControlFactory.Row("触发时机", ForkSettingsControlFactory.Combo("Settings.Mode", "启动或退出", "仅启动", "仅退出")),
+            ForkSettingsControlFactory.Row("轮询间隔（毫秒）", ForkSettingsControlFactory.Number("Settings.PollMilliseconds", 200, 60000, 200)),
+            ForkSettingsControlFactory.Help("通过轮询进程列表检测变化；进程出现/消失时触发工作流。"));
+    }
+}
+
+/// <summary>「电量阈值时」设置控件。</summary>
+public class BatteryThresholdTriggerSettingsControl : TriggerSettingsControlBase<BatteryThresholdTriggerSettings>
+{
+    public BatteryThresholdTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("阈值（%）", ForkSettingsControlFactory.Number("Settings.Threshold", 0, 100)),
+            ForkSettingsControlFactory.Row("触发时机", ForkSettingsControlFactory.Combo("Settings.Mode", "低于阈值", "高于阈值")),
+            ForkSettingsControlFactory.Row("检查间隔（秒）", ForkSettingsControlFactory.Number("Settings.CheckSeconds", 5, 3600, 5)),
+            ForkSettingsControlFactory.Help("电量从阈值另一侧跨到设定侧时触发一次；无电池设备不会触发。"));
+    }
+}
+
+/// <summary>「提醒开始或结束时」设置控件。</summary>
+public class NotificationPlayingTriggerSettingsControl : TriggerSettingsControlBase<NotificationPlayingTriggerSettings>
+{
+    public NotificationPlayingTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("触发时机", ForkSettingsControlFactory.Combo("Settings.Mode", "任意变化", "提醒开始", "提醒结束")),
+            ForkSettingsControlFactory.Help("监听提醒宿主的播放状态，开始/结束播放提醒时触发。"));
+    }
+}
+
+/// <summary>「前台窗口变化时」设置控件。</summary>
+public class ForegroundWindowChangedTriggerSettingsControl : TriggerSettingsControlBase<ForegroundWindowChangedTriggerSettings>
+{
+    public ForegroundWindowChangedTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("只对这些进程生效（逗号分隔，留空=任意）", ForkSettingsControlFactory.TextBox("Settings.ProcessFilter", "例如 chrome,Code")),
+            ForkSettingsControlFactory.Row("轮询间隔（毫秒）", ForkSettingsControlFactory.Number("Settings.PollMilliseconds", 200, 60000, 200)),
+            ForkSettingsControlFactory.Help("当前前台窗口的进程或标题变化时触发；目前仅 Windows 支持。"));
+    }
+}

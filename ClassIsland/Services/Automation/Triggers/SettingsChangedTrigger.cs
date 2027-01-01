@@ -27,8 +27,7 @@ public class SettingsChangedTrigger : TriggerBase<SettingsChangedTriggerSettings
     /// <summary>「还原备份」行动的注册 ID。</summary>
     private const string RestoreBackupActionId = "classisland.fork.restoreBackup";
 
-    private readonly DateTime _loadedAt = DateTime.UtcNow;
-    private CancellationTokenSource? _debounceCts;
+    private DateTime _loadedAt = DateTime.UtcNow;    private CancellationTokenSource? _debounceCts;
     private readonly object _gate = new();
     private bool _subscribedToSettingsObject;
     private bool _skippedRestoreLoopLogged;
@@ -61,6 +60,7 @@ public class SettingsChangedTrigger : TriggerBase<SettingsChangedTriggerSettings
     {
         // 触发器可能因切换配置方案/重载自动化被重复 Loaded，先退订避免重复订阅。
         UnLoaded();
+        _loadedAt = DateTime.UtcNow;
         SettingsService.PropertyChanged -= SettingsServiceOnPropertyChanged;
         SettingsService.PropertyChanged += SettingsServiceOnPropertyChanged;
         SubscribeSettingsObject();

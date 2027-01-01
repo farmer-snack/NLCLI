@@ -265,7 +265,13 @@ public class ActionService : IActionService
             new ActionMenuTreeItem<PlayAudioActionSettings>("classisland.fork.playAudio", "播放提示音或朗读", "\ue767", _ => { }),
             new ActionMenuTreeItem<DesktopToastActionSettings>("classisland.fork.desktopToast", "发送系统通知", "\ue7e7", _ => { }),
             new ActionMenuTreeItem<MainWindowVisibilityActionSettings>("classisland.fork.mainWindowVisibility", "显示或隐藏主界面", "\ue7e7", _ => { }),
-            new ActionMenuTreeItem<ScreenshotActionSettings>("classisland.fork.screenshot", "截屏并保存", "\ue722", _ => { })
+            new ActionMenuTreeItem<ScreenshotActionSettings>("classisland.fork.screenshot", "截屏并保存", "\ue722", _ => { }),
+            new ActionMenuTreeItem<OpenPathActionSettings>("classisland.fork.openPath", "打开文件或网址", "\ue8a7", _ => { }),
+            new ActionMenuTreeItem<FileOperationActionSettings>("classisland.fork.fileOperation", "文件操作", "\ue7c3", _ => { }),
+            new ActionMenuTreeItem<DownloadFileActionSettings>("classisland.fork.downloadFile", "下载文件", "\ue896", _ => { }),
+            new ActionMenuTreeItem<KillProcessActionSettings>("classisland.fork.killProcess", "结束进程", "\ue71a", _ => { }),
+            new ActionMenuTreeItem<RunSelfCheckActionSettings>("classisland.fork.runSelfCheck", "自检并自动修复", "\ue9d9", _ => { }),
+            new ActionMenuTreeItem<LockScreenActionSettings>("classisland.fork.lockScreen", "锁定屏幕", "\ue72e", _ => { })
         ));
 
         return;

@@ -84,3 +84,91 @@ internal static class ForkAutomationEvents
         }
     }
 }
+
+/// <summary>
+/// fork 自动化使用的系统信息读取（电量、运行时间、磁盘剩余空间），跨平台带兜底。
+/// </summary>
+internal static class ForkSystemInfo
+{
+    /// <summary>读取电池电量百分比（0~100）与充电状态；无电池或读取失败返回 false。</summary>
+    public static bool TryGetBatteryPercent(out int percent, out bool charging)
+    {
+        percent = 0;
+        charging = false;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                if (!GetSystemPowerStatus(out var status)) return false;
+                if (status.BatteryFlag == 128 || status.BatteryFlag == 255) return false;
+                if (status.BatteryLifePercent == 255) return false;
+                percent = status.BatteryLifePercent;
+                charging = status.ACLineStatus == 1;
+                return true;
+            }
+
+            if (OperatingSystem.IsLinux())
+            {
+                const string root = "/sys/class/power_supply";
+                if (!System.IO.Directory.Exists(root)) return false;
+                foreach (var dir in System.IO.Directory.EnumerateDirectories(root))
+                {
+                    var name = System.IO.Path.GetFileName(dir);
+                    if (name == null || !name.StartsWith("BAT", StringComparison.OrdinalIgnoreCase)) continue;
+                    var capacityPath = System.IO.Path.Combine(dir, "capacity");
+                    if (!System.IO.File.Exists(capacityPath)) continue;
+                    if (!int.TryParse(System.IO.File.ReadAllText(capacityPath).Trim(), out percent)) continue;
+                    var statusPath = System.IO.Path.Combine(dir, "status");
+                    var statusText = System.IO.File.Exists(statusPath)
+                        ? System.IO.File.ReadAllText(statusPath).Trim()
+                        : "";
+                    charging = statusText.Equals("Charging", StringComparison.OrdinalIgnoreCase)
+                               || statusText.Equals("Full", StringComparison.OrdinalIgnoreCase);
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo("pmset", "-g batt")
+                {
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using var proc = System.Diagnostics.Process.Start(psi);
+                if (proc == null) return false;
+                var output = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit(3000);
+                var match = System.Text.RegularExpressions.Regex.Match(output, @"(\d+)%;\s*([^;]+)");
+                if (!match.Success) return false;
+                percent = int.Parse(match.Groups[1].Value);
+                charging = match.Groups[2].Value.Contains("charging", StringComparison.OrdinalIgnoreCase)
+                           || match.Groups[2].Value.Contains("charged", StringComparison.OrdinalIgnoreCase);
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            System.Diagnostics.Debug.WriteLine($"读取电量失败：{ex.Message}");
+        }
+
+        return false;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct SystemPowerStatus
+    {
+        public byte ACLineStatus;
+        public byte BatteryFlag;
+        public byte BatteryLifePercent;
+        public byte SystemStatusFlag;
+        public int BatteryLifeTime;
+        public int BatteryFullLifeTime;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
+}

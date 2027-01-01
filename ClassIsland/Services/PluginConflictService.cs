@@ -39,7 +39,8 @@ internal static class PluginConflictService
     private static readonly string[] ForkActionNames =
     {
         "创建备份", "还原备份", "写入文件", "等待直到条件满足", "发送 http 请求",
-        "复制到剪贴板", "播放提示音或朗读", "发送系统通知", "显示或隐藏主界面", "截屏并保存"
+        "复制到剪贴板", "播放提示音或朗读", "发送系统通知", "显示或隐藏主界面", "截屏并保存",
+        "打开文件或网址", "文件操作", "下载文件", "结束进程", "自检并自动修复", "锁定屏幕"
     };
 
     private static readonly string[] ForkActionIds =
@@ -47,19 +48,23 @@ internal static class PluginConflictService
         "classisland.fork.createBackup", "classisland.fork.restoreBackup", "classisland.fork.writeFile",
         "classisland.fork.waitUntil", "classisland.fork.httpRequest", "classisland.fork.copyClipboard",
         "classisland.fork.playAudio", "classisland.fork.desktopToast",
-        "classisland.fork.mainWindowVisibility", "classisland.fork.screenshot"
+        "classisland.fork.mainWindowVisibility", "classisland.fork.screenshot",
+        "classisland.fork.openPath", "classisland.fork.fileOperation", "classisland.fork.downloadFile",
+        "classisland.fork.killProcess", "classisland.fork.runSelfCheck", "classisland.fork.lockScreen"
     };
 
     private static readonly string[] ForkTriggerNames =
     {
-        "设置变动时", "应用异常时", "网络状态变化时", "文件变化时", "插件变更时"
+        "设置变动时", "应用异常时", "网络状态变化时", "文件变化时", "插件变更时",
+        "进程启动或退出时", "电量阈值时", "提醒开始或结束时", "前台窗口变化时"
     };
 
     private static readonly string[] ForkTriggerIds =
     {
         "classisland.fork.settingsChanged", "classisland.fork.appException",
         "classisland.fork.networkStatusChanged", "classisland.fork.fileChanged",
-        "classisland.fork.pluginChanged"
+        "classisland.fork.pluginChanged", "classisland.fork.processChanged",
+        "classisland.fork.batteryThreshold", "classisland.fork.notificationPlaying"
     };
 
     private static ILogger? Logger =>

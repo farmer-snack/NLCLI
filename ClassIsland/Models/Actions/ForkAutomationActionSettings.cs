@@ -352,3 +352,166 @@ public class ScreenshotActionSettings : ObservableRecipient
         }
     }
 }
+
+/// <summary>「打开文件、文件夹或网址」行动的设置。</summary>
+public class OpenPathActionSettings : ObservableRecipient
+{
+    private string _target = "";
+
+    public string Target
+    {
+        get => _target;
+        set
+        {
+            if (value == _target) return;
+            _target = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「文件操作」行动的设置。</summary>
+public class FileOperationActionSettings : ObservableRecipient
+{
+    private int _operation;
+
+    /// <summary>0 = 复制；1 = 移动；2 = 删除；3 = 新建目录。</summary>
+    public int Operation
+    {
+        get => _operation;
+        set
+        {
+            if (value == _operation) return;
+            _operation = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsDelete));
+            OnPropertyChanged(nameof(NeedsDestination));
+        }
+    }
+
+    public bool IsDelete => _operation == 2;
+
+    public bool NeedsDestination => _operation is 0 or 1;
+
+    private string _source = "";
+
+    public string Source
+    {
+        get => _source;
+        set
+        {
+            if (value == _source) return;
+            _source = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _destination = "";
+
+    public string Destination
+    {
+        get => _destination;
+        set
+        {
+            if (value == _destination) return;
+            _destination = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _overwrite = true;
+
+    public bool Overwrite
+    {
+        get => _overwrite;
+        set
+        {
+            if (value == _overwrite) return;
+            _overwrite = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「下载文件」行动的设置。</summary>
+public class DownloadFileActionSettings : ObservableRecipient
+{
+    private string _url = "";
+
+    public string Url
+    {
+        get => _url;
+        set
+        {
+            if (value == _url) return;
+            _url = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _filePath = "";
+
+    public string FilePath
+    {
+        get => _filePath;
+        set
+        {
+            if (value == _filePath) return;
+            _filePath = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _timeoutSeconds = 60;
+
+    public int TimeoutSeconds
+    {
+        get => _timeoutSeconds;
+        set
+        {
+            if (value == _timeoutSeconds) return;
+            _timeoutSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「结束进程」行动的设置。</summary>
+public class KillProcessActionSettings : ObservableRecipient
+{
+    private string _processName = "";
+
+    public string ProcessName
+    {
+        get => _processName;
+        set
+        {
+            if (value == _processName) return;
+            _processName = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _includeChildren = true;
+
+    public bool IncludeChildren
+    {
+        get => _includeChildren;
+        set
+        {
+            if (value == _includeChildren) return;
+            _includeChildren = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「自检并自动修复」行动的设置（无额外参数）。</summary>
+public class RunSelfCheckActionSettings : ObservableRecipient
+{
+}
+
+/// <summary>「锁定屏幕」行动的设置（无额外参数）。</summary>
+public class LockScreenActionSettings : ObservableRecipient
+{
+}

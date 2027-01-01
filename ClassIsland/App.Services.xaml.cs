@@ -236,6 +236,8 @@ public partial class App
         services.AddComponent<BatteryComponent>();
         services.AddComponent<NetworkStatusComponent>();
         services.AddComponent<MemoryStatusComponent>();
+        services.AddComponent<DiskSpaceComponent>();
+        services.AddComponent<SystemUptimeComponent>();
         // 提醒提供方
         services.AddNotificationProvider<ClassNotificationProvider, ClassNotificationProviderSettingsControl>();
         services.AddNotificationProvider<AfterSchoolNotificationProvider, AfterSchoolNotificationProviderSettingsControl>();
@@ -300,6 +302,10 @@ public partial class App
         services.AddTrigger<NetworkStatusChangedTrigger, NetworkStatusChangedTriggerSettingsControl>();
         services.AddTrigger<FileChangedTrigger, FileChangedTriggerSettingsControl>();
         services.AddTrigger<PluginChangedTrigger, PluginChangedTriggerSettingsControl>();
+        services.AddTrigger<ProcessChangedTrigger, ProcessChangedTriggerSettingsControl>();
+        services.AddTrigger<BatteryThresholdTrigger, BatteryThresholdTriggerSettingsControl>();
+        services.AddTrigger<NotificationPlayingTrigger, NotificationPlayingTriggerSettingsControl>();
+        services.AddTrigger<ForegroundWindowChangedTrigger, ForegroundWindowChangedTriggerSettingsControl>();
         // 规则
         services.AddRule("classisland.test.true", "总是为真", onHandle: _ => true);
         services.AddRule("classisland.test.false", "总是为假", onHandle: _ => false);
@@ -338,6 +344,12 @@ public partial class App
         services.AddAction<DesktopToastAction, DesktopToastActionSettingsControl>();
         services.AddAction<MainWindowVisibilityAction, MainWindowVisibilityActionSettingsControl>();
         services.AddAction<ScreenshotAction, ScreenshotActionSettingsControl>();
+        services.AddAction<OpenPathAction, OpenPathActionSettingsControl>();
+        services.AddAction<FileOperationAction, FileOperationActionSettingsControl>();
+        services.AddAction<DownloadFileAction, DownloadFileActionSettingsControl>();
+        services.AddAction<KillProcessAction, KillProcessActionSettingsControl>();
+        services.AddAction<RunSelfCheckAction, RunSelfCheckActionSettingsControl>();
+        services.AddAction<LockScreenAction, LockScreenActionSettingsControl>();
 
         // 认证提供方
         services.AddAuthorizeProvider<PasswordAuthorizeProvider>();

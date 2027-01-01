@@ -166,14 +166,21 @@ public class FileChangedTrigger : TriggerBase<FileChangedTriggerSettings>
 
     private void ScheduleTrigger()
     {
-        CancelDebounce();
         var delay = Math.Clamp(Settings.DebounceMilliseconds, 0, 60000);
         var cts = new CancellationTokenSource();
-        _debounceCts = cts;
+        lock (_gate)
+        {
+            // 必须在锁内替换，避免文件系统回调并发调用时丢失 CTS / 竞态触发。
+            var previous = _debounceCts;
+            _debounceCts = cts;
+            previous?.Cancel();
+        }
+
         _ = Task.Delay(delay, cts.Token).ContinueWith(t =>
         {
             if (t.IsCanceled || !_isLoaded)
             {
+                cts.Dispose();
                 return;
             }
 
@@ -183,14 +190,20 @@ public class FileChangedTrigger : TriggerBase<FileChangedTriggerSettings>
                 {
                     Trigger();
                 }
+                cts.Dispose();
             });
         }, TaskScheduler.Default);
     }
 
     private void CancelDebounce()
     {
-        var cts = Interlocked.Exchange(ref _debounceCts, null);
+        CancellationTokenSource? cts;
+        lock (_gate)
+        {
+            cts = _debounceCts;
+            _debounceCts = null;
+        }
+
         cts?.Cancel();
-        cts?.Dispose();
     }
 }
