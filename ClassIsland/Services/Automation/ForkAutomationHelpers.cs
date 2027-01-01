@@ -1,6 +1,9 @@
 using System;
 using System.ComponentModel;
+using System.Globalization;
+using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 using ClassIsland.Services;
@@ -171,4 +174,89 @@ internal static class ForkSystemInfo
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     private static extern bool GetSystemPowerStatus(out SystemPowerStatus status);
+
+    /// <summary>读取系统内存占用百分比（Windows/Linux；其它平台返回 false）。</summary>
+    public static bool TryGetMemoryUsagePercent(out int percent)
+    {
+        percent = 0;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+                if (GlobalMemoryStatusEx(ref status))
+                {
+                    percent = (int)status.MemoryLoad;
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (OperatingSystem.IsLinux() && File.Exists("/proc/meminfo"))
+            {
+                long totalKb = -1;
+                long availableKb = -1;
+                foreach (var line in File.ReadLines("/proc/meminfo"))
+                {
+                    if (line.StartsWith("MemTotal:", StringComparison.Ordinal))
+                    {
+                        totalKb = ParseFirstNumber(line);
+                    }
+                    else if (line.StartsWith("MemAvailable:", StringComparison.Ordinal))
+                    {
+                        availableKb = ParseFirstNumber(line);
+                    }
+
+                    if (totalKb > 0 && availableKb >= 0)
+                    {
+                        break;
+                    }
+                }
+
+                if (totalKb > 0 && availableKb >= 0)
+                {
+                    percent = (int)Math.Round((totalKb - availableKb) * 100.0 / totalKb);
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            System.Diagnostics.Debug.WriteLine($"读取内存占用失败：{ex.Message}");
+        }
+
+        return false;
+    }
+
+    private static long ParseFirstNumber(string line)
+    {
+        var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 1; i < parts.Length; i++)
+        {
+            if (long.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+            {
+                return value;
+            }
+        }
+
+        return -1;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys;
+        public ulong AvailPhys;
+        public ulong TotalPageFile;
+        public ulong AvailPageFile;
+        public ulong TotalVirtual;
+        public ulong AvailVirtual;
+        public ulong AvailExtendedVirtual;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
 }

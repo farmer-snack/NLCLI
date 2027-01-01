@@ -253,25 +253,40 @@ public class ActionService : IActionService
             new ActionMenuTreeItem("classisland.app.restart", "重启 ClassIsland", "\ue0bd")
         ));
 
-        // fork 定制的行动单独成组，保证所有 addDefaultToMenu:false 的 fork 行动都能在「添加行动」里选到。
+        // fork 定制行动按功能分成多个「Fork」组，避免全部堆在一个组里不好找。
         ActionMenuTree.Add(
-            new ActionMenuTreeGroup("NLCLI", "\ue943",
+            new ActionMenuTreeGroup("Fork · 文件与网络", "\ue8a5",
+            new ActionMenuTreeItem<WriteFileActionSettings>("classisland.fork.writeFile", "写入文件", "\ue7c3", _ => { }),
+            new ActionMenuTreeItem<FileOperationActionSettings>("classisland.fork.fileOperation", "文件操作", "\ue7c3", _ => { }),
+            new ActionMenuTreeItem<OpenPathActionSettings>("classisland.fork.openPath", "打开文件或网址", "\ue8a7", _ => { }),
+            new ActionMenuTreeItem<DownloadFileActionSettings>("classisland.fork.downloadFile", "下载文件", "\ue896", _ => { }),
+            new ActionMenuTreeItem<ZipActionSettings>("classisland.fork.zip", "压缩或解压文件", "\ue8a9", _ => { }),
+            new ActionMenuTreeItem<HttpRequestActionSettings>("classisland.fork.httpRequest", "发送 HTTP 请求", "\ue774", _ => { }),
+            new ActionMenuTreeItem<UdpSendActionSettings>("classisland.fork.sendUdp", "发送 UDP 数据报", "\ue774", _ => { })
+        ));
+        ActionMenuTree.Add(
+            new ActionMenuTreeGroup("Fork · 流程与备份", "\ue74e",
             new ActionMenuTreeItem<CreateBackupActionSettings>("classisland.fork.createBackup", "创建备份", "\ue74e", _ => { }),
             new ActionMenuTreeItem<RestoreBackupActionSettings>("classisland.fork.restoreBackup", "还原备份", "\ue74d", _ => { }),
-            new ActionMenuTreeItem<WriteFileActionSettings>("classisland.fork.writeFile", "写入文件", "\ue7c3", _ => { }),
             new ActionMenuTreeItem<WaitUntilActionSettings>("classisland.fork.waitUntil", "等待直到条件满足", "\ue9a8", _ => { }),
-            new ActionMenuTreeItem<HttpRequestActionSettings>("classisland.fork.httpRequest", "发送 HTTP 请求", "\ue774", _ => { }),
-            new ActionMenuTreeItem<ClipboardActionSettings>("classisland.fork.copyClipboard", "复制到剪贴板", "\ue8c8", _ => { }),
-            new ActionMenuTreeItem<PlayAudioActionSettings>("classisland.fork.playAudio", "播放提示音或朗读", "\ue767", _ => { }),
-            new ActionMenuTreeItem<DesktopToastActionSettings>("classisland.fork.desktopToast", "发送系统通知", "\ue7e7", _ => { }),
-            new ActionMenuTreeItem<MainWindowVisibilityActionSettings>("classisland.fork.mainWindowVisibility", "显示或隐藏主界面", "\ue7e7", _ => { }),
-            new ActionMenuTreeItem<ScreenshotActionSettings>("classisland.fork.screenshot", "截屏并保存", "\ue722", _ => { }),
-            new ActionMenuTreeItem<OpenPathActionSettings>("classisland.fork.openPath", "打开文件或网址", "\ue8a7", _ => { }),
-            new ActionMenuTreeItem<FileOperationActionSettings>("classisland.fork.fileOperation", "文件操作", "\ue7c3", _ => { }),
-            new ActionMenuTreeItem<DownloadFileActionSettings>("classisland.fork.downloadFile", "下载文件", "\ue896", _ => { }),
+            new ActionMenuTreeItem<RunSelfCheckActionSettings>("classisland.fork.runSelfCheck", "自检并自动修复", "\ue9d9", _ => { })
+        ));
+        ActionMenuTree.Add(
+            new ActionMenuTreeGroup("Fork · 系统控制", "\ue712",
             new ActionMenuTreeItem<KillProcessActionSettings>("classisland.fork.killProcess", "结束进程", "\ue71a", _ => { }),
-            new ActionMenuTreeItem<RunSelfCheckActionSettings>("classisland.fork.runSelfCheck", "自检并自动修复", "\ue9d9", _ => { }),
-            new ActionMenuTreeItem<LockScreenActionSettings>("classisland.fork.lockScreen", "锁定屏幕", "\ue72e", _ => { })
+            new ActionMenuTreeItem<LockScreenActionSettings>("classisland.fork.lockScreen", "锁定屏幕", "\ue72e", _ => { }),
+            new ActionMenuTreeItem<SystemSleepActionSettings>("classisland.fork.systemSleep", "系统睡眠或休眠", "\ue823", _ => { }),
+            new ActionMenuTreeItem<MainWindowTopmostActionSettings>("classisland.fork.mainWindowTopmost", "设置主界面置顶", "\ue72e", _ => { }),
+            new ActionMenuTreeItem<MainWindowVisibilityActionSettings>("classisland.fork.mainWindowVisibility", "显示或隐藏主界面", "\ue7e7", _ => { })
+        ));
+        ActionMenuTree.Add(
+            new ActionMenuTreeGroup("Fork · 声音与提醒", "\ue767",
+            new ActionMenuTreeItem<ClipboardActionSettings>("classisland.fork.copyClipboard", "复制到剪贴板", "\ue8c8", _ => { }),
+            new ActionMenuTreeItem<ReadClipboardActionSettings>("classisland.fork.readClipboard", "读取剪贴板到文件", "\ue8c8", _ => { }),
+            new ActionMenuTreeItem<PlayAudioActionSettings>("classisland.fork.playAudio", "播放提示音或朗读", "\ue767", _ => { }),
+            new ActionMenuTreeItem<ClearSpeechActionSettings>("classisland.fork.clearSpeech", "清空朗读队列", "\ue767", _ => { }),
+            new ActionMenuTreeItem<DesktopToastActionSettings>("classisland.fork.desktopToast", "发送系统通知", "\ue7e7", _ => { }),
+            new ActionMenuTreeItem<ScreenshotActionSettings>("classisland.fork.screenshot", "截屏并保存", "\ue722", _ => { })
         ));
 
         return;

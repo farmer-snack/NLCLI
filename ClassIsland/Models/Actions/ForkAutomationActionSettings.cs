@@ -515,3 +515,174 @@ public class RunSelfCheckActionSettings : ObservableRecipient
 public class LockScreenActionSettings : ObservableRecipient
 {
 }
+
+/// <summary>「发送 UDP 数据报」行动的设置。</summary>
+public class UdpSendActionSettings : ObservableRecipient
+{
+    private string _host = "127.0.0.1";
+
+    public string Host
+    {
+        get => _host;
+        set
+        {
+            if (value == _host) return;
+            _host = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _port = 9999;
+
+    public int Port
+    {
+        get => _port;
+        set
+        {
+            if (value == _port) return;
+            _port = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _message = "";
+
+    public string Message
+    {
+        get => _message;
+        set
+        {
+            if (value == _message) return;
+            _message = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「压缩或解压文件」行动的设置。</summary>
+public class ZipActionSettings : ObservableRecipient
+{
+    private int _operation;
+
+    /// <summary>0 = 压缩文件夹为 zip；1 = 解压 zip 到目录。</summary>
+    public int Operation
+    {
+        get => _operation;
+        set
+        {
+            if (value == _operation) return;
+            _operation = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _source = "";
+
+    public string Source
+    {
+        get => _source;
+        set
+        {
+            if (value == _source) return;
+            _source = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _destination = "";
+
+    public string Destination
+    {
+        get => _destination;
+        set
+        {
+            if (value == _destination) return;
+            _destination = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _overwrite = true;
+
+    public bool Overwrite
+    {
+        get => _overwrite;
+        set
+        {
+            if (value == _overwrite) return;
+            _overwrite = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「设置主界面置顶」行动的设置。</summary>
+public class MainWindowTopmostActionSettings : ObservableRecipient
+{
+    private int _mode;
+
+    /// <summary>0 = 置顶；1 = 取消置顶；2 = 切换。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「系统睡眠或休眠」行动的设置。</summary>
+public class SystemSleepActionSettings : ObservableRecipient
+{
+    private int _mode;
+
+    /// <summary>0 = 睡眠；1 = 休眠（仅 Windows 支持休眠）。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「清空朗读队列」行动的设置（无额外参数）。</summary>
+public class ClearSpeechActionSettings : ObservableRecipient
+{
+}
+
+/// <summary>「读取剪贴板到文件」行动的设置。</summary>
+public class ReadClipboardActionSettings : ObservableRecipient
+{
+    private string _filePath = "";
+
+    public string FilePath
+    {
+        get => _filePath;
+        set
+        {
+            if (value == _filePath) return;
+            _filePath = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private bool _append;
+
+    public bool Append
+    {
+        get => _append;
+        set
+        {
+            if (value == _append) return;
+            _append = value;
+            OnPropertyChanged();
+        }
+    }
+}

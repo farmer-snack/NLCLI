@@ -215,3 +215,78 @@ public class LockScreenActionSettingsControl : ForkActionSettingsControlBase<Loc
             ForkSettingsControlFactory.Help("锁定当前 Windows 会话（当前仅 Windows 支持）。"));
     }
 }
+
+/// <summary>「发送 UDP 数据报」设置控件。</summary>
+public class UdpSendActionSettingsControl : ForkActionSettingsControlBase<UdpSendActionSettings>
+{
+    public UdpSendActionSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("目标主机（IP 或域名）", ForkSettingsControlFactory.TextBox("CurrentSettings.Host", "例如 192.168.1.100")),
+            ForkSettingsControlFactory.Row("端口", ForkSettingsControlFactory.Number("CurrentSettings.Port", 1, 65535)),
+            ForkSettingsControlFactory.Row("内容", ForkSettingsControlFactory.TextBox("CurrentSettings.Message", "UTF-8 文本，支持占位符", multiline: true)),
+            ForkSettingsControlFactory.Help("向指定主机与端口发送一个 UDP 数据报，适合联动局域网设备。"));
+    }
+}
+
+/// <summary>「压缩或解压文件」设置控件。</summary>
+public class ZipActionSettingsControl : ForkActionSettingsControlBase<ZipActionSettings>
+{
+    public ZipActionSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("操作", ForkSettingsControlFactory.Combo("CurrentSettings.Operation", "压缩文件夹为 zip", "解压 zip 到目录")),
+            ForkSettingsControlFactory.Row("源路径（要压缩的目录 / 要解压的 zip）", ForkSettingsControlFactory.TextBox("CurrentSettings.Source", "支持占位符")),
+            ForkSettingsControlFactory.Row("目标路径（zip 文件 / 解压目录）", ForkSettingsControlFactory.TextBox("CurrentSettings.Destination", "支持占位符；压缩时可指定目录或文件名")),
+            ForkSettingsControlFactory.Check("CurrentSettings.Overwrite", "目标已存在时覆盖 / 覆盖解压已有文件"));
+    }
+}
+
+/// <summary>「设置主界面置顶」设置控件。</summary>
+public class MainWindowTopmostActionSettingsControl : ForkActionSettingsControlBase<MainWindowTopmostActionSettings>
+{
+    public MainWindowTopmostActionSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("操作", ForkSettingsControlFactory.Combo("CurrentSettings.Mode", "置顶主界面", "取消置顶", "切换置顶状态")));
+    }
+}
+
+/// <summary>「系统睡眠或休眠」设置控件。</summary>
+public class SystemSleepActionSettingsControl : ForkActionSettingsControlBase<SystemSleepActionSettings>
+{
+    public SystemSleepActionSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("方式", ForkSettingsControlFactory.Combo("CurrentSettings.Mode", "睡眠", "休眠")),
+            ForkSettingsControlFactory.Help("休眠目前仅 Windows 支持；macOS 仅支持睡眠。"));
+    }
+}
+
+/// <summary>「清空朗读队列」设置控件。</summary>
+public class ClearSpeechActionSettingsControl : ForkActionSettingsControlBase<ClearSpeechActionSettings>
+{
+    public ClearSpeechActionSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Help("停止当前正在进行的朗读并清空排队中的朗读内容。"));
+    }
+}
+
+/// <summary>「读取剪贴板到文件」设置控件。</summary>
+public class ReadClipboardActionSettingsControl : ForkActionSettingsControlBase<ReadClipboardActionSettings>
+{
+    public ReadClipboardActionSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("保存路径", ForkSettingsControlFactory.TextBox("CurrentSettings.FilePath", "例如 C:\\ClassIsland\\clipboard.txt，支持占位符")),
+            ForkSettingsControlFactory.Check("CurrentSettings.Append", "追加写入（不勾选则覆盖原文件）"),
+            ForkSettingsControlFactory.Help("读取系统剪贴板中的文本并写入指定文件。"));
+    }
+}

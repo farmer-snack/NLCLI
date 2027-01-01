@@ -238,6 +238,8 @@ public partial class App
         services.AddComponent<MemoryStatusComponent>();
         services.AddComponent<DiskSpaceComponent>();
         services.AddComponent<SystemUptimeComponent>();
+        services.AddComponent<CpuUsageComponent>();
+        services.AddComponent<TodayProgressComponent>();
         // 提醒提供方
         services.AddNotificationProvider<ClassNotificationProvider, ClassNotificationProviderSettingsControl>();
         services.AddNotificationProvider<AfterSchoolNotificationProvider, AfterSchoolNotificationProviderSettingsControl>();
@@ -306,6 +308,11 @@ public partial class App
         services.AddTrigger<BatteryThresholdTrigger, BatteryThresholdTriggerSettingsControl>();
         services.AddTrigger<NotificationPlayingTrigger, NotificationPlayingTriggerSettingsControl>();
         services.AddTrigger<ForegroundWindowChangedTrigger, ForegroundWindowChangedTriggerSettingsControl>();
+        services.AddTrigger<PowerStatusChangedTrigger, PowerStatusChangedTriggerSettingsControl>();
+        services.AddTrigger<ClipboardChangedTrigger, ClipboardChangedTriggerSettingsControl>();
+        services.AddTrigger<MemoryUsageTrigger, MemoryUsageTriggerSettingsControl>();
+        services.AddTrigger<DiskSpaceLowTrigger, DiskSpaceLowTriggerSettingsControl>();
+        services.AddTrigger<IdleTrigger, IdleTriggerSettingsControl>();
         // 规则
         services.AddRule("classisland.test.true", "总是为真", onHandle: _ => true);
         services.AddRule("classisland.test.false", "总是为假", onHandle: _ => false);
@@ -350,6 +357,12 @@ public partial class App
         services.AddAction<KillProcessAction, KillProcessActionSettingsControl>();
         services.AddAction<RunSelfCheckAction, RunSelfCheckActionSettingsControl>();
         services.AddAction<LockScreenAction, LockScreenActionSettingsControl>();
+        services.AddAction<UdpSendAction, UdpSendActionSettingsControl>();
+        services.AddAction<ZipAction, ZipActionSettingsControl>();
+        services.AddAction<MainWindowTopmostAction, MainWindowTopmostActionSettingsControl>();
+        services.AddAction<SystemSleepAction, SystemSleepActionSettingsControl>();
+        services.AddAction<ClearSpeechAction, ClearSpeechActionSettingsControl>();
+        services.AddAction<ReadClipboardAction, ReadClipboardActionSettingsControl>();
 
         // 认证提供方
         services.AddAuthorizeProvider<PasswordAuthorizeProvider>();

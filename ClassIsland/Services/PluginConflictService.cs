@@ -40,7 +40,8 @@ internal static class PluginConflictService
     {
         "创建备份", "还原备份", "写入文件", "等待直到条件满足", "发送 http 请求",
         "复制到剪贴板", "播放提示音或朗读", "发送系统通知", "显示或隐藏主界面", "截屏并保存",
-        "打开文件或网址", "文件操作", "下载文件", "结束进程", "自检并自动修复", "锁定屏幕"
+        "打开文件或网址", "文件操作", "下载文件", "结束进程", "自检并自动修复", "锁定屏幕",
+        "发送 udp 数据报", "压缩或解压文件", "设置主界面置顶", "系统睡眠或休眠", "清空朗读队列", "读取剪贴板到文件"
     };
 
     private static readonly string[] ForkActionIds =
@@ -50,13 +51,16 @@ internal static class PluginConflictService
         "classisland.fork.playAudio", "classisland.fork.desktopToast",
         "classisland.fork.mainWindowVisibility", "classisland.fork.screenshot",
         "classisland.fork.openPath", "classisland.fork.fileOperation", "classisland.fork.downloadFile",
-        "classisland.fork.killProcess", "classisland.fork.runSelfCheck", "classisland.fork.lockScreen"
+        "classisland.fork.killProcess", "classisland.fork.runSelfCheck", "classisland.fork.lockScreen",
+        "classisland.fork.sendUdp", "classisland.fork.zip", "classisland.fork.mainWindowTopmost",
+        "classisland.fork.systemSleep", "classisland.fork.clearSpeech", "classisland.fork.readClipboard"
     };
 
     private static readonly string[] ForkTriggerNames =
     {
         "设置变动时", "应用异常时", "网络状态变化时", "文件变化时", "插件变更时",
-        "进程启动或退出时", "电量阈值时", "提醒开始或结束时", "前台窗口变化时"
+        "进程启动或退出时", "电量阈值时", "提醒开始或结束时", "前台窗口变化时",
+        "电源接通或断开时", "剪贴板变化时", "内存占用阈值时", "磁盘剩余空间不足时", "系统空闲或恢复活动时"
     };
 
     private static readonly string[] ForkTriggerIds =

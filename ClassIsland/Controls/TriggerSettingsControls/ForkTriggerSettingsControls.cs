@@ -93,3 +93,69 @@ public class ForegroundWindowChangedTriggerSettingsControl : TriggerSettingsCont
             ForkSettingsControlFactory.Help("当前前台窗口的进程或标题变化时触发；目前仅 Windows 支持。"));
     }
 }
+
+/// <summary>「电源接通或断开时」设置控件。</summary>
+public class PowerStatusChangedTriggerSettingsControl : TriggerSettingsControlBase<PowerStatusChangedTriggerSettings>
+{
+    public PowerStatusChangedTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("触发时机", ForkSettingsControlFactory.Combo("Settings.Mode", "任意变化", "接通电源", "断开电源")),
+            ForkSettingsControlFactory.Row("检查间隔（秒）", ForkSettingsControlFactory.Number("Settings.PollSeconds", 1, 600, 1)),
+            ForkSettingsControlFactory.Help("通过电池/电源状态轮询判断，无电池的台式机不会触发。"));
+    }
+}
+
+/// <summary>「剪贴板变化时」设置控件。</summary>
+public class ClipboardChangedTriggerSettingsControl : TriggerSettingsControlBase<ClipboardChangedTriggerSettings>
+{
+    public ClipboardChangedTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("轮询间隔（毫秒）", ForkSettingsControlFactory.Number("Settings.PollMilliseconds", 300, 60000, 100)),
+            ForkSettingsControlFactory.Help("在 UI 线程读取剪贴板文本，内容变化时触发；最小间隔 300 毫秒。"));
+    }
+}
+
+/// <summary>「内存占用阈值时」设置控件。</summary>
+public class MemoryUsageTriggerSettingsControl : TriggerSettingsControlBase<MemoryUsageTriggerSettings>
+{
+    public MemoryUsageTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("阈值（%）", ForkSettingsControlFactory.Number("Settings.Threshold", 0, 100)),
+            ForkSettingsControlFactory.Row("触发时机", ForkSettingsControlFactory.Combo("Settings.Mode", "高于阈值", "低于阈值")),
+            ForkSettingsControlFactory.Row("检查间隔（秒）", ForkSettingsControlFactory.Number("Settings.CheckSeconds", 2, 3600, 2)),
+            ForkSettingsControlFactory.Help("内存占用从另一侧跨入阈值时触发一次；仅 Windows 与 Linux 可读取。"));
+    }
+}
+
+/// <summary>「磁盘剩余空间不足时」设置控件。</summary>
+public class DiskSpaceLowTriggerSettingsControl : TriggerSettingsControlBase<DiskSpaceLowTriggerSettings>
+{
+    public DiskSpaceLowTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("剩余空间低于（GB）", ForkSettingsControlFactory.Number("Settings.ThresholdGb", 0, 100000, 0.5m)),
+            ForkSettingsControlFactory.Row("检查间隔（秒）", ForkSettingsControlFactory.Number("Settings.CheckSeconds", 10, 3600, 10)),
+            ForkSettingsControlFactory.Help("监控应用所在磁盘，剩余空间跌破阈值时触发一次。"));
+    }
+}
+
+/// <summary>「系统空闲或恢复活动时」设置控件。</summary>
+public class IdleTriggerSettingsControl : TriggerSettingsControlBase<IdleTriggerSettings>
+{
+    public IdleTriggerSettingsControl()
+    {
+        DataContext = this;
+        Content = ForkSettingsControlFactory.Root(
+            ForkSettingsControlFactory.Row("空闲时长（秒）", ForkSettingsControlFactory.Number("Settings.IdleSeconds", 10, 86400, 10)),
+            ForkSettingsControlFactory.Row("触发时机", ForkSettingsControlFactory.Combo("Settings.Mode", "进入空闲", "恢复活动")),
+            ForkSettingsControlFactory.Row("检查间隔（秒）", ForkSettingsControlFactory.Number("Settings.PollSeconds", 1, 600, 1)),
+            ForkSettingsControlFactory.Help("当前仅 Windows 支持；按无键鼠输入时长判断是否空闲。"));
+    }
+}

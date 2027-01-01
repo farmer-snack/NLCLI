@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -238,6 +239,175 @@ public class ForegroundWindowChangedTriggerSettings : ObservableRecipient
         {
             if (value == _pollMilliseconds) return;
             _pollMilliseconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「电源接通或断开时」触发器的设置。</summary>
+public class PowerStatusChangedTriggerSettings : ObservableRecipient
+{
+    private int _mode;
+
+    /// <summary>0 = 任意变化；1 = 接通电源；2 = 断开电源。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _pollSeconds = 5;
+
+    public int PollSeconds
+    {
+        get => _pollSeconds;
+        set
+        {
+            if (value == _pollSeconds) return;
+            _pollSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「剪贴板变化时」触发器的设置。</summary>
+public class ClipboardChangedTriggerSettings : ObservableRecipient
+{
+    private int _pollMilliseconds = 800;
+
+    public int PollMilliseconds
+    {
+        get => _pollMilliseconds;
+        set
+        {
+            if (value == _pollMilliseconds) return;
+            _pollMilliseconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「内存占用阈值时」触发器的设置。</summary>
+public class MemoryUsageTriggerSettings : ObservableRecipient
+{
+    private int _threshold = 85;
+
+    /// <summary>内存占用阈值（百分比）。</summary>
+    public int Threshold
+    {
+        get => _threshold;
+        set
+        {
+            if (value == _threshold) return;
+            _threshold = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _mode;
+
+    /// <summary>0 = 高于阈值；1 = 低于阈值。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _checkSeconds = 10;
+
+    public int CheckSeconds
+    {
+        get => _checkSeconds;
+        set
+        {
+            if (value == _checkSeconds) return;
+            _checkSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「磁盘剩余空间不足时」触发器的设置。</summary>
+public class DiskSpaceLowTriggerSettings : ObservableRecipient
+{
+    private double _thresholdGb = 5;
+
+    /// <summary>剩余空间阈值（GB），剩余空间低于该值时触发一次。</summary>
+    public double ThresholdGb
+    {
+        get => _thresholdGb;
+        set
+        {
+            if (Math.Abs(value - _thresholdGb) < 0.001) return;
+            _thresholdGb = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _checkSeconds = 60;
+
+    public int CheckSeconds
+    {
+        get => _checkSeconds;
+        set
+        {
+            if (value == _checkSeconds) return;
+            _checkSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+}
+
+/// <summary>「系统空闲或恢复活动时」触发器的设置。</summary>
+public class IdleTriggerSettings : ObservableRecipient
+{
+    private int _idleSeconds = 300;
+
+    /// <summary>无输入达到多少秒视为空闲。</summary>
+    public int IdleSeconds
+    {
+        get => _idleSeconds;
+        set
+        {
+            if (value == _idleSeconds) return;
+            _idleSeconds = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _mode;
+
+    /// <summary>0 = 进入空闲；1 = 恢复活动（仅从空闲状态恢复时触发）。</summary>
+    public int Mode
+    {
+        get => _mode;
+        set
+        {
+            if (value == _mode) return;
+            _mode = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private int _pollSeconds = 5;
+
+    public int PollSeconds
+    {
+        get => _pollSeconds;
+        set
+        {
+            if (value == _pollSeconds) return;
+            _pollSeconds = value;
             OnPropertyChanged();
         }
     }

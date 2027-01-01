@@ -1360,3 +1360,48 @@ ClassIsland/Assets/XamlThemePreviews/classisland.liquidglass.png（180 KB）。
 - 新增同步接入点：ClassIsland/App.Services.xaml.cs（新组件/触发器/行动注册）、
   ClassIsland/Services/ActionService.cs（NLCLI 菜单组新增项）、ClassIsland/Services/PluginConflictService.cs
   （指纹表）。
+
+================================================
+[长期] 自动化三期扩展 + 行动菜单分组（2027-01-01）
+================================================
+
+一、行动菜单重新分组（ActionService）
+------------------------------------
+不再把所有 fork 行动堆在单个「NLCLI」组里，按功能拆成 4 个顶层组：
+- Fork · 文件与网络：写入文件、文件操作、打开文件或网址、下载文件、压缩或解压文件、发送 HTTP 请求、发送 UDP 数据报
+- Fork · 流程与备份：创建备份、还原备份、等待直到条件满足、自检并自动修复
+- Fork · 系统控制：结束进程、锁定屏幕、系统睡眠或休眠、设置主界面置顶、显示或隐藏主界面
+- Fork · 声音与提醒：复制到剪贴板、读取剪贴板到文件、播放提示音或朗读、清空朗读队列、发送系统通知、截屏并保存
+菜单树渲染仍用 ActionControl 的组模板（顶层同级组，不依赖嵌套组）。
+
+二、新增触发器 5 个
+------------------
+- 电源接通或断开时（classisland.fork.powerStatusChanged）：轮询电池/电源状态，任意/接通/断开。
+- 剪贴板变化时（classisland.fork.clipboardChanged）：UI 线程 DispatcherTimer 读取剪贴板文本（Avalonia 12 用
+  扩展方法 ClipboardExtensions.TryGetTextAsync），最小 300ms，首次读取只建基线。
+- 内存占用阈值时（classisland.fork.memoryUsage）：高于/低于阈值且跨入时触发，仅 Windows/Linux。
+- 磁盘剩余空间不足时（classisland.fork.diskSpaceLow）：应用所在磁盘剩余 GB 跌破阈值时触发一次。
+- 系统空闲或恢复活动时（classisland.fork.idle）：仅 Windows，GetLastInputInfo 判断无输入时长，
+  进入空闲/恢复活动两种模式。
+- ForkSystemInfo 新增 TryGetMemoryUsagePercent（Windows GlobalMemoryStatusEx / Linux /proc/meminfo）。
+
+三、新增行动 6 个
+----------------
+- 发送 UDP 数据报（classisland.fork.sendUdp）：支持域名解析，UTF-8 文本，端口校验 1~65535。
+- 压缩或解压文件（classisland.fork.zip）：目录→zip（目标可为目录或文件名，缺省补 .zip），zip→目录；
+  覆盖开关；源/目标为空时在 GetFullPath 之前拦截（避免空串变成当前目录）。
+- 设置主界面置顶（classisland.fork.mainWindowTopmost）：置顶/取消/切换，同步 Topmost 与窗口特征。
+- 系统睡眠或休眠（classisland.fork.systemSleep）：Win SetSuspendState；Linux systemctl suspend/hibernate；
+  macOS pmset sleepnow（不支持休眠）。
+- 清空朗读队列（classisland.fork.clearSpeech）：调用 ISpeechService.ClearSpeechQueue。
+- 读取剪贴板到文件（classisland.fork.readClipboard）：UI 线程读剪贴板，覆盖或追加写入文件。
+
+四、新增主界面组件 2 个
+----------------------
+- CPU 使用率（GUID ...6A06）：Windows GetSystemTimes / Linux /proc/stat 差值，每 5 秒刷新。
+- 今日进度（GUID ...6A07）：显示今天已过百分比与剩余小时分钟，每 60 秒刷新。
+
+五、同步注意
+------------
+- 新增注册点仍在 App.Services.xaml.cs、ActionService.cs（四个 Fork 组）、PluginConflictService.cs（指纹表已补全
+  新行动/触发器名称与 ID）；新增设置控件沿用 ForkActionSettingsControlBase<T> 的 CurrentSettings 绑定。
